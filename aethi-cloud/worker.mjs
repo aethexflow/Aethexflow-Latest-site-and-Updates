@@ -6,6 +6,27 @@ const LEASE_TIME = 90_000;
 const taskPath = '/api/aethi/tasks';
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
+// Log only fixed diagnostic fields; never log cookies, account IDs, commands or input.
+function diagnostic(event, error, fields = {}) {
+  console.error(JSON.stringify({ service: 'aethi-cloud', event,
+    errorType: error instanceof Error ? error.name : 'UnknownError', ...fields }));
+}
+
+function allowedOrigin(request, env) {
+  const origin = request.headers.get('Origin');
+  if (!origin) return false;
+  // Keep exact same-origin enforcement; deployments may explicitly allow public origins.
+  const allowed = new Set([new URL(request.url).origin]);
+  for (const configured of String(env.AETHI_ALLOWED_ORIGINS ?? '').split(',')) {
+    try {
+      const url = new URL(configured.trim());
+      if (url.protocol === 'https:' && !url.username && !url.password &&
+          url.pathname === '/' && !url.search && !url.hash) allowed.add(url.origin);
+    } catch { /* Ignore invalid configuration entries. */ }
+  }
+  return allowed.has(origin);
+}
+
 async function accountId(request, env) {
   if (!env.AETHI_AUTH) return null;
   const session = await env.AETHI_AUTH.fetch(new URL('/api/account/session', request.url), {
@@ -38,7 +59,7 @@ async function acceptData(request) {
 }
 
 async function submit(request, env, account) {
-  if (request.headers.get('Origin') !== new URL(request.url).origin) return json({ error: 'Request origin rejected.' }, 403);
+  if (!allowedOrigin(request, env)) return json({ error: 'Request origin rejected.' }, 403);
   let payload;
   try {
     payload = await acceptData(request);
@@ -56,7 +77,8 @@ async function submit(request, env, account) {
   ).bind(id, account, payload.command, payload.input, time, time).run();
   try {
     await env.AETHI_QUEUE.send({ id });
-  } catch {
+  } catch (error) {
+    diagnostic('queue_send_failed', error);
     await env.AETHI_DB.prepare(
       "UPDATE aethi_tasks SET status = 'failed', error = ?, input = NULL, updated_at = ? WHERE id = ? AND status = 'queued'"
     ).bind('The task could not be queued.', Date.now(), id).run();
@@ -68,7 +90,11 @@ async function submit(request, env, account) {
 async function handleRequest(request, env) {
   const { pathname } = new URL(request.url);
   if (pathname !== taskPath && !pathname.startsWith(taskPath + '/')) return json({ error: 'Not found.' }, 404);
-  if (!env.AETHI_DB || !env.AETHI_QUEUE || !env.AETHI_AUTH) return json({ error: 'The Aethi cloud runner is unavailable.' }, 503);
+  const missing = ['AETHI_DB', 'AETHI_QUEUE', 'AETHI_AUTH'].filter(key => !env[key]);
+  if (missing.length) {
+    diagnostic('missing_bindings', null, { missing });
+    return json({ error: 'Cloud tasks are not configured. Local Aethi tasks remain available.' }, 503);
+  }
   const account = await accountId(request, env);
   if (pathname === taskPath && request.method === 'GET') {
     const signInPath = typeof env.AETHI_CONNECTED_SIGN_IN_PATH === 'string' &&
@@ -126,12 +152,16 @@ async function processTask(message, env) {
 export default {
   async fetch(request, env) {
     try { return await handleRequest(request, env); }
-    catch { return json({ error: 'The Aethi cloud runner could not complete the request.' }, 503); }
+    catch (error) {
+      const reference = crypto.randomUUID();
+      diagnostic('request_failed', error, { reference });
+      return json({ error: 'The Aethi cloud runner could not complete the request.', reference }, 503);
+    }
   },
   async queue(batch, env) {
     for (const message of batch.messages) {
       try { await processTask(message, env); }
-      catch { message.retry({ delaySeconds: 100 }); }
+      catch (error) { diagnostic('queue_processing_failed', error); message.retry({ delaySeconds: 100 }); }
     }
   },
   async scheduled(_event, env) {
