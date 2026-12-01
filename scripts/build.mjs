@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { zipSync } from '../site/launch-kit/vendor/fflate.mjs';
 
 const output = resolve('dist');
 const model = {
@@ -42,4 +43,14 @@ await Promise.all(assets.map(async asset => {
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, asset.bytes);
 }));
-console.log('Built AethexFlow frontend in dist/');
+// Package the current companion source on every production build.
+const companionFiles = ['aethi_local.py', 'README.txt', 'Start-Aethi.cmd'];
+const archive = zipSync(Object.fromEntries(await Promise.all(companionFiles.map(async name =>
+  [name, new Uint8Array(await readFile(resolve('aethi-local', name)))]
+))), { level: 6, mtime: new Date(2000, 0, 1) });
+const downloadDir = resolve(output, 'downloads');
+await mkdir(downloadDir, { recursive: true });
+await writeFile(resolve(downloadDir, 'aethi-local.zip'), archive);
+await writeFile(resolve(downloadDir, 'aethi-local.zip.sha256'),
+  createHash('sha256').update(archive).digest('hex') + '  aethi-local.zip\n');
+console.log('Built AethexFlow frontend in dist/ and packaged Aethi Local');
