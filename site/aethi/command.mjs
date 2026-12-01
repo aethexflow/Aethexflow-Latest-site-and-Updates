@@ -68,7 +68,7 @@ function clearResult() {
 }
 
 function describe(plan) {
-  if (plan.kind === 'prepare-video') return 'Prepare the cut and open Clip Launch Kit. Choose your footage there to see and export it.';
+  if (plan.kind === 'prepare-video') return 'Prepare video settings only. Choose footage in Clip Launch Kit to edit and export your video.';
   if (plan.kind === 'open-cutout') return 'Open Background Remover and choose a photo there to make the cutout.';
   return 'Use only this CSV or JSON. The result appears here before you download it.';
 }
@@ -78,6 +78,7 @@ function showPlan() {
   try { plan = planCommand(command.value); }
   catch { /* The submission handler displays unsupported commands. */ }
   byId('data-fields').hidden = plan?.kind !== 'arrange-data';
+  byId('run').textContent = plan?.kind === 'prepare-video' ? 'Prepare video settings' : plan?.kind === 'open-cutout' ? 'Prepare editor link' : 'Run local data task';
   indicators.plan.textContent = plan ? describe(plan) : 'Aethi uses the command and the file you choose for it.';
 }
 
@@ -141,10 +142,10 @@ byId('command-form').addEventListener('submit', event => {
       url.searchParams.set('format', plan.format);
       if (plan.duration) url.searchParams.set('seconds', String(plan.duration));
       if (plan.title) url.searchParams.set('title', plan.title);
-      status('Video settings prepared.', 'Choose footage in Clip Launch Kit to apply them.');
-      nextStep('Open prepared cut', url);
+      status('Video settings prepared; no footage has been edited.', 'Editor handoff · choose footage in Clip Launch Kit.');
+      nextStep('Open Clip Launch Kit', url);
     } else if (plan.kind === 'open-cutout') {
-      status('Background Remover is ready to open.', 'Choose a photo on the next screen.');
+      status('Editor link prepared; no photo has been processed.', 'Editor handoff · choose a photo on the next screen.');
       nextStep('Open Background Remover', '/tools/?open=background-remover');
     } else {
       if (!input.value.trim()) throw new Error('Paste or choose the CSV or JSON for this command.');
@@ -175,7 +176,11 @@ byId('command-form').addEventListener('submit', event => {
   } catch (error) { status(error.message || 'Aethi could not run that command.', '', 'error'); }
 });
 byId('cancel').addEventListener('click', () => {
+  if (!worker) return;
   running(false);
-  status('Task cancelled. Your input is still here.');
+  recordRun('Arrange data', 'Cancelled');
+  status('Task cancelled. Your input is still here.', 'Cancelled in this browser.');
 });
 window.addEventListener('pagehide', () => { running(false); clearResult(); });
+
+showPlan();
