@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Ask Aethi to clean data or send a specific edit to an AethexFlow tool.">
+  <title>Aethi Commands · AethexFlow</title>
+  <link rel="stylesheet" href="/launch-kit/launch.css">
+  <link rel="stylesheet" href="/aethi/command.css">
+  <script type="module" src="/aethi/command.mjs"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">A</span>AethexFlow</a>
+    <nav aria-label="Workspace"><a href="/launch-kit/">Clip Launch Kit</a><a href="/downloads/aethi-local.zip" download>Download Aethi</a></nav>
+  </header>
+  <main>
+    <section class="intro">
+      <div><p class="kicker">AETHEXFLOW / AETHI</p>
+        <h1>Tell Aethi what to do<span>.</span></h1>
+        <p class="lede">Arrange data, run a repeatable cleanup, or open an editor with the instructions ready to apply.</p>
+      </div>
+    </section>
+    <div class="command-grid">
+      <form id="command-form" class="panel edit-panel">
+        <h2>Your command</h2>
+        <label for="command">What should Aethi do?</label>
+        <textarea id="command" rows="3" placeholder="Sort CSV by Name and remove duplicates"></textarea>
+        <div class="actions examples" aria-label="Example commands">
+          <button class="button secondary small" type="button" data-example="data">Clean and sort contacts</button>
+          <button class="button secondary small" type="button" data-example="video">Prepare a vertical video</button>
+          <button class="button secondary small" type="button" data-example="photo">Remove a background</button>
+        </div>
+        <div id="data-fields" hidden>
+          <label for="input-data">CSV or JSON input</label>
+          <textarea id="input-data" rows="7" spellcheck="false" placeholder="Paste just the data you want Aethi to use."></textarea>
+          <label for="file" class="button secondary small">Choose CSV or JSON<input id="file" class="visually-hidden" type="file" accept=".csv,.json,text/csv,application/json"></label>
+        </div>
+        <p id="plan" class="footnote">Aethi uses the command and the file you choose for it.</p>
+        <div class="actions">
+          <button id="run" type="submit" class="button primary">Run command</button>
+          <button id="cancel" type="button" class="button secondary" hidden>Cancel task</button>
+        </div>
+      </form>
+      <section class="panel result" aria-label="Task preview">
+        <p class="eyebrow">TASK PREVIEW</p><h2>Result and next step</h2>
+        <p id="task-status" role="status" aria-live="polite">Waiting for a command.</p>
+        <p id="task-mode" class="footnote"></p>
+        <pre id="output" hidden aria-label="Result preview"></pre>
+        <a id="next" class="button primary" hidden></a>
+      </section>
+    </div>
+    <details class="panel run-history" id="aethi-run-history">
+      <summary>Run history</summary>
+      <p class="footnote">Run history stores task type, status and time in this browser.</p>
+      <p id="local-empty" class="footnote">No local runs on this browser yet.</p>
+      <ul id="local-runs" class="run-list" hidden></ul>
+      <button id="clear-runs" type="button" class="button secondary small" hidden>Clear local history</button>
+    </details>
+    <details class="panel run-history" id="device-info">
+      <summary>Device ID</summary>
+      <p id="device-note" class="footnote">Aethi uses a local ID for this browser’s task history.</p>
+      <code id="device-id"></code>
+    </details>
+  </main>
+</body></html>

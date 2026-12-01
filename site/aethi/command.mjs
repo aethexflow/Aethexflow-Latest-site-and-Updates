@@ -1,0 +1,181 @@
+import { planCommand } from './tasks.mjs';
+import { clearRuns, listRuns, recordRun } from './run-history.mjs';
+import { getDevice } from './device.mjs';
+
+const byId = id => document.getElementById(id);
+const command = byId('command');
+const input = byId('input-data');
+const indicators = { plan: byId('plan'), status: byId('task-status'), mode: byId('task-mode'), output: byId('output'), next: byId('next') };
+let job;
+let worker;
+let download;
+const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+function resultRow(label, status, time) {
+  const row = document.createElement('li');
+  const name = document.createElement('strong');
+  name.textContent = label;
+  const badge = document.createElement('span');
+  badge.className = 'run-status';
+  badge.dataset.status = status.toLowerCase();
+  badge.textContent = status;
+  const date = document.createElement('time');
+  date.dateTime = new Date(time).toISOString();
+  date.textContent = timeFormat.format(time);
+  row.append(name, badge, date);
+  return row;
+}
+
+function showLocalRuns() {
+  const items = listRuns();
+  byId('local-runs').replaceChildren(...items.map(item => resultRow(item.name, item.status, item.time)));
+  byId('local-runs').hidden = !items.length;
+  byId('local-empty').hidden = Boolean(items.length);
+  byId('clear-runs').hidden = !items.length;
+}
+
+window.addEventListener('aethi-runs-changed', showLocalRuns);
+window.addEventListener('pageshow', event => { if (event.persisted) showLocalRuns(); });
+byId('clear-runs').addEventListener('click', clearRuns);
+showLocalRuns();
+
+const device = getDevice();
+byId('device-id').textContent = device.id;
+if (!device.persistent) byId('device-note').textContent = 'Browser storage is unavailable. This device ID lasts for this visit.';
+
+const examples = {
+  data: { command: 'Clean contacts and sort by Name', input: 'Name,Email\r\nZara,ZARA@example.com\r\nMina,mina@example.com\r\nZara,zara@example.com\r\nUnverified,invalid\r\nAli,ali@example.com' },
+  video: { command: 'Prepare a 9-second vertical video with title: "Your next launch"' },
+  photo: { command: 'Remove the background from a photo' },
+};
+
+function status(text, mode = '', kind = 'notice') {
+  indicators.status.textContent = text;
+  indicators.status.dataset.kind = kind;
+  indicators.mode.textContent = mode;
+}
+
+function clearResult() {
+  if (download) URL.revokeObjectURL(download);
+  download = undefined;
+  indicators.output.hidden = true;
+  indicators.output.textContent = '';
+  indicators.next.hidden = true;
+  indicators.next.removeAttribute('href');
+  indicators.next.removeAttribute('download');
+  indicators.next.removeAttribute('target');
+  indicators.next.removeAttribute('rel');
+}
+
+function describe(plan) {
+  if (plan.kind === 'prepare-video') return 'Prepare the cut and open Clip Launch Kit. Choose your footage there to see and export it.';
+  if (plan.kind === 'open-cutout') return 'Open Background Remover and choose a photo there to make the cutout.';
+  return 'Use only this CSV or JSON. The result appears here before you download it.';
+}
+
+function showPlan() {
+  let plan;
+  try { plan = planCommand(command.value); }
+  catch { /* The submission handler displays unsupported commands. */ }
+  byId('data-fields').hidden = plan?.kind !== 'arrange-data';
+  indicators.plan.textContent = plan ? describe(plan) : 'Aethi uses the command and the file you choose for it.';
+}
+
+function nextStep(label, href, filename) {
+  indicators.next.textContent = label;
+  indicators.next.href = href;
+  if (filename) indicators.next.download = filename;
+  indicators.next.hidden = false;
+}
+
+function running(value) {
+  if (!value) {
+    worker?.terminate();
+    worker = undefined;
+    job = undefined;
+  }
+  for (const item of byId('command-form').querySelectorAll('button:not(#cancel), input, textarea')) item.disabled = value;
+  byId('cancel').hidden = !value;
+}
+
+function complete(result) {
+  const label = result.extension.toUpperCase();
+  status(`Done. ${result.rows} rows kept · ${result.duplicates} duplicates removed · ${result.invalid} invalid contacts removed.`, 'Ran in this browser.');
+  indicators.output.textContent = result.output.length > 6000 ? result.output.slice(0, 6000) + '\n… Download to see the full result.' : result.output || '(Empty result)';
+  indicators.output.hidden = false;
+  download = URL.createObjectURL(new Blob([result.output], { type: result.extension === 'json' ? 'application/json' : 'text/csv;charset=utf-8' }));
+  nextStep(`Download ${label}`, download, `aethi-result.${result.extension}`);
+}
+
+for (const button of document.querySelectorAll('[data-example]')) {
+  button.addEventListener('click', () => {
+    const example = examples[button.dataset.example];
+    command.value = example.command;
+    if (example.input) input.value = example.input;
+    clearResult();
+    showPlan();
+    status('Example loaded. You can edit the command and run it.');
+    command.focus();
+  });
+}
+command.addEventListener('input', () => { clearResult(); showPlan(); status('Ready when you are.'); });
+input.addEventListener('input', () => { clearResult(); status('Input changed. Run the command to see the new result.'); });
+byId('file').addEventListener('change', async event => {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file) return;
+  try {
+    input.value = await file.text();
+    clearResult();
+    status(`${file.name} attached to this task.`);
+  } catch { status('Could not read that file.', '', 'error'); }
+});
+
+byId('command-form').addEventListener('submit', event => {
+  event.preventDefault();
+  clearResult();
+  try {
+    const plan = planCommand(command.value);
+    if (plan.kind === 'prepare-video') {
+      const url = new URL('/launch-kit/', window.location.origin);
+      url.searchParams.set('format', plan.format);
+      if (plan.duration) url.searchParams.set('seconds', String(plan.duration));
+      if (plan.title) url.searchParams.set('title', plan.title);
+      status('Video settings prepared.', 'Choose footage in Clip Launch Kit to apply them.');
+      nextStep('Open prepared cut', url);
+    } else if (plan.kind === 'open-cutout') {
+      status('Background Remover is ready to open.', 'Choose a photo on the next screen.');
+      nextStep('Open Background Remover', '/tools/?open=background-remover');
+    } else {
+      if (!input.value.trim()) throw new Error('Paste or choose the CSV or JSON for this command.');
+      const active = new Worker(new URL('./task-worker.mjs', import.meta.url), { type: 'module' });
+      worker = active;
+      job = Date.now();
+      running(true);
+      status('Aethi is processing the input.', 'Running in this browser tab.');
+      active.onmessage = ({ data }) => {
+        if (worker !== active || !job) return;
+        running(false);
+        if (data.error) {
+          recordRun('Arrange data', 'Failed');
+          status(data.error, '', 'error');
+        } else {
+          recordRun('Arrange data', 'Completed');
+          complete(data.result);
+        }
+      };
+      active.onerror = () => {
+        if (worker !== active) return;
+        running(false);
+        recordRun('Arrange data', 'Failed');
+        status('The local task worker could not start. Reload the page and try again.', '', 'error');
+      };
+      active.postMessage({ command: command.value, input: input.value });
+    }
+  } catch (error) { status(error.message || 'Aethi could not run that command.', '', 'error'); }
+});
+byId('cancel').addEventListener('click', () => {
+  running(false);
+  status('Task cancelled. Your input is still here.');
+});
+window.addEventListener('pagehide', () => { running(false); clearResult(); });
