@@ -49,6 +49,7 @@ function placePolicyNote(path) {
 if (root && launchTemplate && downloadTemplate) {
   const placeEntries = () => {
     const path = window.location.pathname.replace(/\/$/, '') || '/';
+    if (path === '/pricing') { location.replace('/pricing/?billing=1'); return; }
     placePolicyNote(path);
     if (!openedTool && path === '/tools' && new URLSearchParams(location.search).get('open') === 'background-remover') {
       const button = [...root.querySelectorAll('main button')].find(item => item.textContent.trim() === 'Remove a background');

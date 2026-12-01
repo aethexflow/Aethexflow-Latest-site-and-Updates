@@ -7,11 +7,12 @@
   <link rel="stylesheet" href="/launch-kit/launch.css">
   <link rel="stylesheet" href="/aethi/command.css">
   <script type="module" src="/aethi/command.mjs"></script>
+  <script type="module" src="/aethi/cloud-ui.mjs"></script>
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">A</span>AethexFlow</a>
-    <nav aria-label="Workspace"><a href="/launch-kit/">Clip Launch Kit</a><a href="/downloads/aethi-local.zip" download>Download Aethi</a></nav>
+    <nav aria-label="Workspace"><a href="/pricing/">Plans &amp; billing</a><a href="/launch-kit/">Clip Launch Kit</a><a href="/downloads/aethi-local.zip" download>Download Aethi</a></nav>
   </header>
   <main>
     <section class="intro">
@@ -49,6 +50,15 @@
         <a id="next" class="button primary" hidden></a>
       </section>
     </div>
+    <section class="panel run-history" id="cloud-panel">
+      <p class="eyebrow">AETHI CLOUD</p><h2>Run with your account</h2>
+      <p id="cloud-usage" role="status" aria-live="polite">Checking cloud availability…</p>
+      <p class="footnote">Cloud data tasks send the selected CSV or JSON to AethexFlow. Local tasks remain free and run on your device.</p>
+      <div class="actions"><button id="cloud-run" type="button" class="button primary" disabled>Run cloud data task · 1 credit</button>
+        <a id="cloud-signin" class="button secondary" hidden>Sign in</a><a class="button secondary" href="/pricing/">Plans &amp; credits</a></div>
+      <p id="cloud-status" role="status" aria-live="polite"></p>
+      <pre id="cloud-result" hidden></pre><a id="cloud-download" class="button secondary" hidden>Download result</a>
+    </section>
     <details class="panel run-history" id="aethi-run-history">
       <summary>Local run history</summary>
       <p class="footnote">Run history stores local task type, status and time in this browser. It is not evidence of cloud execution. Editor handoffs do not count as completed tasks.</p>
