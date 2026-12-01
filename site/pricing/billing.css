@@ -1,0 +1,9 @@
+
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin:1.2rem 0}
+.plan{display:flex;flex-direction:column;gap:.65rem;padding:1.35rem}
+.plan h2{font-size:2rem;margin:0}.plan small{font-size:.85rem;font-weight:400}
+.plan ul{padding-left:1.2rem;flex:1;line-height:1.8}
+.featured{border:1px solid #d82945}.account-panel,.pack{margin:1rem 0;padding:1.3rem}
+#credit-meter{width:100%;height:12px;accent-color:#d82945}
+button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:760px){.plans{grid-template-columns:1fr}}

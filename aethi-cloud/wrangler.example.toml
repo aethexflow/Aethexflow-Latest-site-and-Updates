@@ -4,8 +4,21 @@ compatibility_date = "2026-11-01"
 workers_dev = false
 
 # Optional comma-separated HTTPS public origins for a trusted proxy deployment.
-# [vars]
-# AETHI_ALLOWED_ORIGINS = "https://aethexflow.online"
+[vars]
+AETHI_ALLOWED_ORIGINS = "https://aethexflow.online"
+BILLING_PUBLIC_ORIGIN = "https://aethexflow.online"
+BILLING_PROVIDER = "disabled" # Set "lemon" only for an existing eligible store.
+BILLING_FREE_MONTHLY_CREDITS = "150"
+BILLING_PRO_MONTHLY_CREDITS = "1500"
+BILLING_ENTERPRISE_MONTHLY_CREDITS = "10000"
+LEMON_TEST_MODE = "false"
+# LEMON_STORE_ID = ""
+# LEMON_PRO_VARIANT_ID = ""
+# LEMON_ENTERPRISE_VARIANT_ID = ""
+# LEMON_PACK_VARIANT_ID = ""
+# LEMON_PACK_CREDITS = ""
+# AETHI_CONNECTED_SIGN_IN_PATH = "/your-existing-sign-in-route"
+# Secrets: LEMON_API_KEY, LEMON_WEBHOOK_SECRET
 
 [observability]
 enabled = true
@@ -32,3 +45,14 @@ max_retries = 5
 [[services]]
 binding = "AETHI_AUTH"
 service = "REPLACE_WITH_ACCOUNT_SESSION_WORKER"
+
+[[queues.producers]]
+queue = "aethexflow-aethi-priority"
+binding = "AETHI_PRIORITY_QUEUE"
+
+[[queues.consumers]]
+queue = "aethexflow-aethi-priority"
+max_batch_size = 1
+max_batch_timeout = 1
+max_concurrency = 4
+max_retries = 5

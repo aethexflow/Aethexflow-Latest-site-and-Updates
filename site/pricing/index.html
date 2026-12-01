@@ -1,46 +1,21 @@
+
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#d82945" />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <title>AethexFlow - Intelligence Workspace</title>
-    <meta name="description" content="AethexFlow helps creators and small teams edit video, prepare content for publishing, and automate repeatable client work." />
-    <meta property="og:title" content="AethexFlow - Intelligence Workspace" />
-    <meta property="og:description" content="AethexFlow helps creators and small teams edit video, prepare content for publishing, and automate repeatable client work." />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <script type="module" crossorigin src="/assets/index-e3388e1a73.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-DUjHZjTj.js">
-    <link rel="modulepreload" crossorigin href="/assets/vendor-icons-BD0dHt3i.js">
-    <link rel="modulepreload" crossorigin href="/assets/vendor-react-BQcK5m3j.js">
-    <link rel="stylesheet" crossorigin href="/assets/index-BBL2-q5-.css">
-    <link rel="stylesheet" href="/launch-kit/workspace-link.css">
-    <script type="module" src="/launch-kit/workspace-link.mjs"></script>
-  </head>
-  <body class="bg-[#0b0c10] text-[#f1f3f9] antialiased selection:bg-red-600/30 selection:text-white">
-    <div id="root"></div>
-    <template id="aethi-download-entry">
-      <div class="aethi-download">
-        <a class="aethi-command__button" href="/aethi/">Ask Aethi</a>
-        <a class="aethi-download__button" href="/downloads/aethi-local.zip" download="aethi-local.zip">Download Aethi</a>
-        <span>Aethi Local · Python and Ollama required</span>
-        <a class="aethi-download__hash" href="/downloads/aethi-local.zip.sha256" download>SHA-256</a>
-      </div>
-    </template>
-    <template id="launch-kit-entry">
-      <a class="launch-entry" href="/launch-kit/" aria-label="Open Clip Launch Kit">
-        <div class="launch-entry__text">
-          <strong>Clip Launch Kit</strong>
-          <p>Turn one clip into a captioned short, cover and client review page.</p>
-          <span class="launch-entry__cta">Open Launch Kit</span>
-        </div>
-        <img class="launch-entry__photo" src="/launch-kit/sample-cover.webp" alt="" width="640" height="360">
-      </a>
-    </template>
-  </body>
-</html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plans &amp; Billing · AethexFlow</title><meta name="description" content="AethexFlow cloud plans and credit usage.">
+<link rel="stylesheet" href="/launch-kit/launch.css"><link rel="stylesheet" href="/pricing/billing.css">
+<script type="module" src="/pricing/billing.mjs"></script></head>
+<body><header class="topbar"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">A</span>AethexFlow</a>
+<nav><a href="/aethi/">Ask Aethi</a><a href="/tools/">Tools</a></nav></header>
+<main><section class="intro"><div><p class="kicker">AETHEXFLOW / BILLING</p><h1>Choose your cloud plan<span>.</span></h1>
+<p class="lede">Pay for cloud execution. Browser-local tools remain available without a subscription.</p></div></section>
+<section class="panel account-panel"><h2>Your account</h2><p id="billing-status" role="status" aria-live="polite">Checking account…</p>
+<div id="usage-detail" hidden><p id="usage-text"></p><label for="credit-meter">Monthly credits used</label><progress id="credit-meter" max="100" value="0"></progress><p id="usage-warning" hidden>You're approaching a usage limit. Consider upgrading or purchasing more credits.</p></div>
+<div class="actions"><a id="billing-signin" class="button primary" hidden>Sign in</a><button id="manage" class="button secondary" disabled>Manage subscription</button></div></section>
+<div class="plans">
+<section class="panel plan"><p class="eyebrow">FREE</p><h2>$0 <small>/ month</small></h2><p>For occasional cloud work.</p><ul><li>5 tasks/day</li><li>100 API calls/day</li><li>No APK entitlement</li></ul><a class="button secondary" href="/aethi/">Start free</a></section>
+<section class="panel plan featured"><p class="eyebrow">PRO</p><h2>$9 <small>/ month</small></h2><p>For repeatable workflows.</p><ul><li>50 tasks/day</li><li>1,000 API calls/day</li><li>APK entitlement (builder not available yet)</li></ul><button class="button primary" data-product="pro" disabled>Upgrade to Pro</button></section>
+<section class="panel plan"><p class="eyebrow">ENTERPRISE</p><h2>$29 <small>/ month</small></h2><p>For larger workloads.</p><ul><li>No daily task or API cap; credits apply</li><li>Dedicated priority queue</li><li>Custom-model entitlement (not available yet)</li></ul><button class="button primary" data-product="enterprise" disabled>Upgrade to Enterprise</button></section>
+</div>
+<section class="panel pack"><h2>One-time credit packs</h2><p id="pack-label">Purchased credits carry forward. Daily plan limits still apply.</p><button class="button secondary" data-product="pack" disabled>Buy credits</button></section>
+<section class="panel pack"><h2>How credits work</h2><p>Simple data task: 1 credit · Complex automation: 5 credits · APK build: 10 credits.</p><p class="footnote">Only simple cloud data tasks are currently available. Monthly credits reset on the first day of each UTC month. API calls include task status requests. Checkout is enabled only when a supported payment provider is configured. Custom deployments and white-label licensing are not currently self-service.</p></section>
+</main></body></html>

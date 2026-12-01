@@ -1,5 +1,9 @@
 import { planCommand, runDataTask } from '../site/aethi/tasks.mjs';
 
+import { countApiCall, reserveTask, refundUnqueued, usageSnapshot, limitResponse } from './entitlements.mjs';
+import { billingStatus, checkout, portal, webhook } from './lemon.mjs';
+
+const billingPath = '/api/aethi/billing';
 const RESULT_RETENTION = 24 * 60 * 60 * 1000;
 const TASK_BYTES = 1_000_000;
 const LEASE_TIME = 90_000;
@@ -72,44 +76,60 @@ async function submit(request, env, account) {
   }
   const id = crypto.randomUUID();
   const time = Date.now();
-  await env.AETHI_DB.prepare(
-    "INSERT INTO aethi_tasks (id, account_id, command, input, status, created_at, updated_at) VALUES (?, ?, ?, ?, 'queued', ?, ?)"
-  ).bind(id, account, payload.command, payload.input, time, time).run();
+  // The existing data runner only executes simple data tasks. Complex automation
+  // and APK reservations are available to future trusted server-side executors.
+  const tier = await reserveTask(env, account, id, 'simple', payload.command, payload.input, time);
+  if (!tier) return limitResponse(env, account);
+  const queue = tier === 'enterprise' ? env.AETHI_PRIORITY_QUEUE : env.AETHI_QUEUE;
   try {
-    await env.AETHI_QUEUE.send({ id });
+    await queue.send({ id });
   } catch (error) {
     diagnostic('queue_send_failed', error);
-    await env.AETHI_DB.prepare(
-      "UPDATE aethi_tasks SET status = 'failed', error = ?, input = NULL, updated_at = ? WHERE id = ? AND status = 'queued'"
-    ).bind('The task could not be queued.', Date.now(), id).run();
+    await refundUnqueued(env, id);
     return json({ error: 'The task queue is unavailable. Try again.' }, 503);
   }
-  return json({ id, status: 'queued' }, 202);
+  return json({ id, status: 'queued', usage: await usageSnapshot(env, account) }, 202);
 }
 
 async function handleRequest(request, env) {
   const { pathname } = new URL(request.url);
-  if (pathname !== taskPath && !pathname.startsWith(taskPath + '/')) return json({ error: 'Not found.' }, 404);
-  const missing = ['AETHI_DB', 'AETHI_QUEUE', 'AETHI_AUTH'].filter(key => !env[key]);
+  const billing = pathname === billingPath || pathname.startsWith(billingPath + '/');
+  if (!billing && pathname !== taskPath && !pathname.startsWith(taskPath + '/')) return json({ error: 'Not found.' }, 404);
+  if (pathname === billingPath + '/webhook' && request.method === 'POST') {
+    if (!env.AETHI_DB) return json({ error: 'Billing not configured.' }, 503);
+    return webhook(request, env);
+  }
+  const missing = (billing ? ['AETHI_DB','AETHI_AUTH'] : ['AETHI_DB','AETHI_QUEUE','AETHI_PRIORITY_QUEUE','AETHI_AUTH']).filter(key => !env[key]);
   if (missing.length) {
     diagnostic('missing_bindings', null, { missing });
     return json({ error: 'Cloud tasks are not configured. Local Aethi tasks remain available.' }, 503);
   }
   const account = await accountId(request, env);
-  if (pathname === taskPath && request.method === 'GET') {
+  if (billing || (pathname === taskPath && request.method === 'GET')) {
     const signInPath = typeof env.AETHI_CONNECTED_SIGN_IN_PATH === 'string' &&
       /^\/(?!\/)[a-z0-9/_?=&%.-]+$/i.test(env.AETHI_CONNECTED_SIGN_IN_PATH)
       ? env.AETHI_CONNECTED_SIGN_IN_PATH
       : undefined;
+    if (billing) {
+      if (!account) return json({ error:'Sign in to manage billing.', signInPath },401);
+      if (pathname === billingPath && request.method === 'GET') return billingStatus(env,account);
+      if (request.method !== 'POST' || !allowedOrigin(request,env)) return json({error:'Request rejected.'},403);
+      if (pathname === billingPath+'/checkout') return checkout(request,env,account);
+      if (pathname === billingPath+'/portal') return portal(env,account);
+      return json({error:'Not found.'},404);
+    }
     if (!account) return json({ cloud: false, signInPath });
+    if (!await countApiCall(env,account)) return limitResponse(env,account,'api_limit');
     const { results = [] } = await env.AETHI_DB.prepare(
       'SELECT id, status, updated_at FROM aethi_tasks WHERE account_id = ? AND updated_at >= ? ORDER BY updated_at DESC LIMIT 30'
     ).bind(account, Date.now() - RESULT_RETENTION).all();
     const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(account)));
     const scope = [...bytes.slice(0, 16)].map(byte => byte.toString(16).padStart(2, '0')).join('');
-    return json({ cloud: true, scope, runs: results });
+    return json({ cloud: true, scope, runs: results, usage: await usageSnapshot(env,account) });
   }
   if (!account) return json({ error: 'Connect your own account to use Aethi cloud tasks.' }, 401);
+  if (request.method === 'POST' && !allowedOrigin(request,env)) return json({error:'Request origin rejected.'},403);
+  if (!await countApiCall(env,account)) return limitResponse(env,account,'api_limit');
   if (pathname === taskPath && request.method === 'POST') return submit(request, env, account);
   const id = pathname.slice(taskPath.length + 1);
   if (request.method !== 'GET' || !/^[0-9a-f-]{36}$/i.test(id)) return json({ error: 'Task unavailable.' }, 404);
