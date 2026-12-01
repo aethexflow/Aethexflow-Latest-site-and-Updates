@@ -3,6 +3,13 @@ main = "./worker.mjs"
 compatibility_date = "2026-11-01"
 workers_dev = false
 
+# Optional comma-separated HTTPS public origins for a trusted proxy deployment.
+# [vars]
+# AETHI_ALLOWED_ORIGINS = "https://aethexflow.online"
+
+[observability]
+enabled = true
+
 [triggers]
 crons = ["17 * * * *"]
 
