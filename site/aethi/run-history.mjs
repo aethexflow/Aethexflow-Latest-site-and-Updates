@@ -10,7 +10,7 @@ function read(raw) {
     const entries = JSON.parse(raw || '[]');
     if (!Array.isArray(entries)) return [];
     return entries.filter(item => item && acceptedNames.has(item.name) &&
-      ['Completed', 'Failed'].includes(item.status) && Number.isSafeInteger(item.time))
+      ['Completed', 'Failed', 'Cancelled'].includes(item.status) && Number.isSafeInteger(item.time))
       .map(({ name, status, time }) => ({ name, status, time })).slice(0, 30);
   } catch { return []; }
 }
@@ -40,7 +40,7 @@ window.addEventListener('storage', event => {
 });
 
 export function recordRun(name, status) {
-  if (acceptedNames.has(name) && ['Completed', 'Failed'].includes(status)) {
+  if (acceptedNames.has(name) && ['Completed', 'Failed', 'Cancelled'].includes(status)) {
     save([{ name, status, time: Date.now() }, ...items].slice(0, 30));
   }
 }
