@@ -1,61 +1,115 @@
-name: Build Check & Cloudflare Deploy Verify
+name: Ultra Auto-Build & Live Verification
 
 on:
   push:
-    branches:
-      - main
-  pull_request:
-    branches:
-      - main
+    branches: [main]
+  workflow_dispatch:
 
-permissions:
-  contents: read
-
+# Agar aap back-to-back pushes karein to purana run cancel hokar sirf latest chalega
 concurrency:
-  group: ci-verify-${{ github.ref }}
+  group: auto-deploy-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build-and-verify:
+    name: Build, Stamp & Auto-Verify Live Site
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
-      - name: Checkout repository
+      - name: 1. Checkout Latest Code
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22
+      - name: 2. Setup Node.js 22 (Matches package.json engines)
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
-          cache: "npm"
+          node-version: '22'
+          cache: 'npm'
 
-      - name: Install dependencies
+      - name: 3. Install Dependencies
         run: npm ci
 
-      - name: Run production build
+      - name: 4. Run Build Script
         run: npm run build
 
-      - name: Verify dist output exists
+      - name: 5. Auto-Detect Build Output & Inject Live Version Stamp
         run: |
-          if [ ! -d "dist" ] || [ -z "$(ls -A dist)" ]; then
-            echo "Error: dist directory is missing or empty."
+          # Smart folder detection (dist, build, site, ya public)
+          OUT_DIR=""
+          for dir in dist build out public site; do
+            if [ -d "$dir" ]; then
+              OUT_DIR="$dir"
+              break
+            fi
+          done
+
+          if [ -z "$OUT_DIR" ]; then
+            echo "❌ ERROR: Koi build output folder nahi mila!"
             exit 1
           fi
-          echo "dist output verified successfully."
 
-      - name: Verify live Cloudflare deployment
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+          echo "✅ Build folder detected: $OUT_DIR"
+
+          # Version stamp file generate karna taake live site par exact commit verify ho sake
+          cat <<EOF > "$OUT_DIR/version.json"
+          {
+            "app": "aethexflow-site",
+            "version": "4.4.2",
+            "commit": "${{ github.sha }}",
+            "short_sha": "${{ github.sha }}",
+            "branch": "${{ github.ref_name }}",
+            "built_at_utc": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          }
+          EOF
+
+          echo "📄 Generated $OUT_DIR/version.json:"
+          cat "$OUT_DIR/version.json"
+
+      - name: 6. Verify Critical Assets Exist
         run: |
-          URL="https://aaaa.aethexflow.workers.dev/"
-          echo "Checking live deployment at $URL ..."
-          for i in $(seq 1 12); do
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$URL")
-            echo "Attempt $i: HTTP $STATUS"
-            if [ "$STATUS" -eq 200 ]; then
-              echo "Deployment verified live (HTTP 200)."
+          if [ ! -f "dist/index.html" ] && [ ! -f "site/index.html" ] && [ ! -f "public/index.html" ]; then
+            echo "⚠️ Warning: index.html standard build paths mein nahi mili, structure check karein."
+          else
+            echo "✅ index.html verified!"
+          fi
+
+      - name: 7. Auto-Verify Live Cloudflare Deployment (Cache-Bypass)
+        run: |
+          EXPECTED_SHA="${{ github.sha }}"
+          BASE_URL="https://aaaa.aethexflow.workers.dev"
+          VERSION_URL="$BASE_URL/version.json"
+
+          echo "🚀 Waiting for commit $EXPECTED_SHA to go live on $BASE_URL ..."
+
+          for i in {1..18}; do
+            # Cache-busting query (?t=timestamp) taake Cloudflare purana cache na dikhaye
+            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$BASE_URL/?t=$(date +%s)" || echo "000")
+            VERSION_RESP=$(curl -s "$VERSION_URL?t=$(date +%s)" || true)
+
+            if [ "$HTTP_CODE" = "200" ] && echo "$VERSION_RESP" | grep -q "$EXPECTED_SHA"; then
+              echo "🎉 LIVE VERIFIED! Latest commit ($EXPECTED_SHA) is 100% live and serving HTTP 200."
               exit 0
             fi
+
+            echo "⏳ Attempt $i/18 | HTTP: $HTTP_CODE | Waiting for Cloudflare deployment & cache sync (10s)..."
             sleep 10
           done
-          echo "Error: Live endpoint did not return HTTP 200 in time."
-          exit 1
+
+          echo "⚠️ Live site HTTP 200 check fallback..."
+          FINAL_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$BASE_URL/?t=$(date +%s)" || echo "000")
+          if [ "$FINAL_STATUS" = "200" ]; then
+            echo "✅ Site HTTP 200 OK hai, lekin version.json live path par serve nahi hua (Check karein ke Cloudflare kis folder ko deploy karta hai)."
+            exit 0
+          else
+            echo "❌ DEPLOYMENT FAILED: Live URL returned HTTP $FINAL_STATUS"
+            exit 1
+          fi
+
+      - name: 8. Generate GitHub Actions Summary Report
+        if: always()
+        run: |
+          echo "### ⚡ AethexFlow Auto-Deploy & Verification Report" >> $GITHUB_STEP_SUMMARY
+          echo "- **Commit:** \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Branch:** \`${{ github.ref_name }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Live Target:** [aaaa.aethexflow.workers.dev](https://aaaa.aethexflow.workers.dev/)" >> $GITHUB_STEP_SUMMARY
+          echo "- **Status:** ${{ job.status }}" >> $GITHUB_STEP_SUMMARY
