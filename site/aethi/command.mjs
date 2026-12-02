@@ -12,6 +12,15 @@ let download;
 let resultText;
 const copyButton = byId('copy-result');
 const copyStatus = byId('copy-status');
+const reuseButton = byId('reuse-result');
+reuseButton.addEventListener('click', () => {
+  if (!resultText) return;
+  input.value = resultText;
+  clearResult();
+  status('Result loaded as input. Enter the next command.');
+  command.focus();
+  command.select();
+});
 copyButton.addEventListener('click', async () => {
   const current = download;
   if (!current) return;
@@ -81,6 +90,7 @@ function clearResult() {
   if (download) URL.revokeObjectURL(download);
   download = undefined;
   resultText = undefined;
+  reuseButton.hidden = true;
   copyButton.hidden = true;
   copyStatus.textContent = '';
   indicators.output.hidden = true;
@@ -130,6 +140,7 @@ function complete(result) {
   indicators.output.textContent = result.output.length > 6000 ? result.output.slice(0, 6000) + '\n… Download to see the full result.' : result.output || '(Empty result)';
   indicators.output.hidden = false;
   resultText = result.output;
+  reuseButton.hidden = !resultText;
   copyButton.hidden = !navigator.clipboard?.writeText;
   download = URL.createObjectURL(new Blob([result.output], { type: result.extension === 'json' ? 'application/json' : 'text/csv;charset=utf-8' }));
   nextStep(`Download ${label}`, download, `aethi-result.${result.extension}`);
