@@ -16,11 +16,24 @@ export function planCommand(command) {
   const dedupe = /\b(dedup(?:e|licate|lication)?|duplicates?|duplicate records)\b/.test(normalized);
   const sort = text.match(/\bsort(?:\s+\w+){0,2}\s+by\s+(?:"([^"]+)"|'([^']+)'|([\w][\w .-]*?))(?=\s+(?:and|then|ascending|descending|a-z|z-a)\b|[.!;,]|$)/i);
   const sortColumn = sort && (sort[1] || sort[2] || sort[3]).trim();
-  const dedupeMatch = text.match(/\b(?:duplicates?|dedup(?:e|licate)?)\s+(?:contacts\s+)?(?:by\s+)?(?:"([^"]+)"|'([^']+)'|email\b)/i);
-  const email = /\b(?:contacts|emails)\b/.test(normalized);
-  const dedupeColumn = dedupeMatch && (dedupeMatch[1] || dedupeMatch[2] || 'Email') || (dedupe && email ? 'Email' : undefined);
+  const keyed = text.match(/\b(?:duplicates?|dedup(?:e|licate|lication)?)\s+(?:(?:contacts|rows|records)\s+)?by\b\s*/i);
+  let dedupeColumn;
+  if (keyed) {
+    const tail = text.slice(keyed.index + keyed[0].length);
+    const column = tail.match(/^(?:"([^"]+)"|'([^']+)'|([\w][\w .-]*?))(?=\s+(?:and|then)\b|[;,!]|\.?$)/i);
+    if (!column) throw new Error('Name the deduplication column after “by”. Put complex column names in double quotes.');
+    dedupeColumn = (column[1] || column[2] || column[3]).trim();
+    if (!dedupeColumn) throw new Error('The deduplication column name is empty.');
+  } else {
+    const implicit = text.match(/\b(?:duplicates?|dedup(?:e|licate)?)\s+(?:contacts\s+)?(?:"([^"]+)"|'([^']+)'|(email)\b)/i);
+    dedupeColumn = implicit && (implicit[1] || implicit[2] || implicit[3]);
+    if (!dedupeColumn && dedupe && /\b(?:contacts|emails)\b/.test(normalized)) dedupeColumn = 'Email';
+  }
   const convert = /\b(?:convert|export|output)\b.+\b(?:to|as)\s+(json|csv)\b/.exec(normalized)?.[1];
   const cleanContacts = /\bclean(?:\s+up)?\s+(?:my\s+)?contacts\b/.test(normalized);
+  if (cleanContacts && dedupeColumn && dedupeColumn.toLowerCase() !== 'email') {
+    throw new Error('Clean contacts by Email first, then run deduplication by the other column separately.');
+  }
   if (dedupe || sortColumn || convert || cleanContacts) {
     return { kind: 'arrange-data', sortColumn, descending: /\b(?:descending|z-a)\b/.test(normalized),
       dedupe: dedupe || cleanContacts, dedupeColumn: dedupeColumn || (cleanContacts ? 'Email' : undefined), cleanContacts, convert };
