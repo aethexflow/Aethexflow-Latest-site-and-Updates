@@ -1,6 +1,61 @@
-- name: Cloudflare Pages Await
-  uses: WalshyDev/cf-pages-await@v1.4.0
-- name: Cloudflare KV Action
-  uses: zentered/cloudflare-kv-action@v2.1.0
-  - name: GitHub Action for Cloudflare Pages
-  uses: andykenward/github-actions-cloudflare-pages@v3.6.1
+name: Build Check & Cloudflare Deploy Verify
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run production build
+        run: npm run build
+
+      - name: Verify dist output exists
+        run: |
+          if [ ! -d "dist" ] || [ -z "$(ls -A dist)" ]; then
+            echo "Error: dist directory is missing or empty."
+            exit 1
+          fi
+          echo "dist output verified successfully."
+
+      - name: Verify live Cloudflare deployment
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          URL="https://aaaa.aethexflow.workers.dev/"
+          echo "Checking live deployment at $URL ..."
+          for i in $(seq 1 12); do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$URL")
+            echo "Attempt $i: HTTP $STATUS"
+            if [ "$STATUS" -eq 200 ]; then
+              echo "Deployment verified live (HTTP 200)."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Error: Live endpoint did not return HTTP 200 in time."
+          exit 1
