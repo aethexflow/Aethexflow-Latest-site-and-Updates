@@ -9,9 +9,16 @@ function read(raw) {
   try {
     const entries = JSON.parse(raw || '[]');
     if (!Array.isArray(entries)) return [];
-    return entries.filter(item => item && acceptedNames.has(item.name) &&
-      ['Completed', 'Failed', 'Cancelled'].includes(item.status) && Number.isSafeInteger(item.time))
-      .map(({ name, status, time }) => ({ name, status, time })).slice(0, 30);
+    const runs = [];
+    for (const item of entries) {
+      if (!item || !acceptedNames.has(item.name)) continue;
+      const { name, status, time } = item;
+      if (!['Completed', 'Failed', 'Cancelled'].includes(status)) continue;
+      if (!Number.isInteger(time) || !Number.isFinite(new Date(time).getTime())) continue;
+      runs.push({ name, status, time });
+      if (runs.length === 30) break;
+    }
+    return runs;
   } catch { return []; }
 }
 
