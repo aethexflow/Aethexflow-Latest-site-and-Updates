@@ -9,6 +9,19 @@ const indicators = { plan: byId('plan'), status: byId('task-status'), mode: byId
 let job;
 let worker;
 let download;
+let resultText;
+const copyButton = byId('copy-result');
+const copyStatus = byId('copy-status');
+copyButton.addEventListener('click', async () => {
+  const current = download;
+  if (!current) return;
+  try {
+    await navigator.clipboard.writeText(resultText);
+    if (download === current) copyStatus.textContent = 'Full result copied.';
+  } catch {
+    if (download === current) copyStatus.textContent = 'Copy unavailable. Download the file to use the full result.';
+  }
+});
 let pendingFile;
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -67,6 +80,9 @@ function status(text, mode = '', kind = 'notice') {
 function clearResult() {
   if (download) URL.revokeObjectURL(download);
   download = undefined;
+  resultText = undefined;
+  copyButton.hidden = true;
+  copyStatus.textContent = '';
   indicators.output.hidden = true;
   indicators.output.textContent = '';
   indicators.next.hidden = true;
@@ -113,6 +129,8 @@ function complete(result) {
   status(`Done. ${result.rows} rows kept · ${result.duplicates} duplicates removed · ${result.invalid} invalid contacts removed.`, 'Ran in this browser.');
   indicators.output.textContent = result.output.length > 6000 ? result.output.slice(0, 6000) + '\n… Download to see the full result.' : result.output || '(Empty result)';
   indicators.output.hidden = false;
+  resultText = result.output;
+  copyButton.hidden = !navigator.clipboard?.writeText;
   download = URL.createObjectURL(new Blob([result.output], { type: result.extension === 'json' ? 'application/json' : 'text/csv;charset=utf-8' }));
   nextStep(`Download ${label}`, download, `aethi-result.${result.extension}`);
 }
