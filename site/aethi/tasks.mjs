@@ -4,13 +4,15 @@ export function planCommand(command) {
   const normalized = text.toLowerCase();
   if (!text) throw new Error('Describe one task to continue.');
 
-  if (/\b(video|clip|short|reel|footage)\b/.test(normalized)) {
+  // Media words in a sort or deduplication column are data, not editor requests.
+  const mediaIntent = normalized.split(/\b(?:sort|duplicates?|dedup(?:e|licate|lication)?)(?:\s+\w+){0,2}\s+by\s+/, 1)[0];
+  if (/\b(video|clip|short|reel|footage)\b/.test(mediaIntent)) {
     const duration = normalized.match(/(\d+(?:\.\d+)?)\s*(?:-\s*)?(?:s\b|sec(?:ond)?s?\b)/)?.[1];
     const format = /\b(square|1:1)\b/.test(normalized) ? 'square' : /\b(wide|landscape|16:9)\b/.test(normalized) ? 'landscape' : 'portrait';
     const title = text.match(/\b(?:title|hook)\s*:\s*["“]([^"”]+)["”]/i)?.[1]?.trim().slice(0, 65);
     return { kind: 'prepare-video', format, duration: duration && +duration > 0 ? +duration : undefined, title };
   }
-  if (/\b(photo|image|png|jpe?g|webp)\b/.test(normalized) && /\b(remove|cut\s*out|cutout)\b/.test(normalized) && /\bbackground\b/.test(normalized)) {
+  if (/\b(photo|image|png|jpe?g|webp)\b/.test(mediaIntent) && /\b(remove|cut\s*out|cutout)\b/.test(mediaIntent) && /\bbackground\b/.test(mediaIntent)) {
     return { kind: 'open-cutout' };
   }
   const dedupe = /\b(dedup(?:e|licate|lication)?|duplicates?|duplicate records)\b/.test(normalized);
