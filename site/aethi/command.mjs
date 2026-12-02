@@ -31,6 +31,14 @@ function showLocalRuns() {
   byId('local-runs').replaceChildren(...items.map(item => resultRow(item.name, item.status, item.time)));
   byId('local-runs').hidden = !items.length;
   byId('local-empty').hidden = Boolean(items.length);
+  const exportLink = byId('export-runs');
+  exportLink.hidden = !items.length;
+  if (items.length) {
+    const report = { source: 'aethi-local-browser', runs: items };
+    exportLink.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(report, null, 2));
+  } else {
+    exportLink.removeAttribute('href');
+  }
   byId('clear-runs').hidden = !items.length;
 }
 
