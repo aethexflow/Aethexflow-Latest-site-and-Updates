@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/aethi/assistant.css">
   <script type="module" src="/aethi/assistant.mjs"></script>
   <script type="module" src="/aethi/vision-bridge.mjs"></script>
+  <script type="module" src="/aethi/device-gateway.mjs"></script>
 </head>
 <body>
   <header class="topbar">
@@ -56,6 +57,16 @@
       </aside>
     </section>
     <section class="panel assistant-panel run-history" id="desktop">
+      <p class="eyebrow">AETHI / LIVE DEVICE TASKS</p><h2>Connect through Aethi backend</h2>
+      <p class="footnote">Pair an enrolled desktop agent using the private controller code shown on that device. Your submitted goal is synced to the device, including revised instructions and Stop. The desktop owner chooses the automation scope locally. Never paste passwords or secrets into a task. No screen or files are uploaded.</p>
+      <label for="device-code">Private controller code</label><input id="device-code" type="password" autocomplete="off" maxlength="43" spellcheck="false">
+      <div class="actions"><button id="device-connect" type="button" class="button primary">Connect device</button><button id="device-revoke" type="button" class="button secondary" disabled>Revoke connection</button></div>
+      <p id="device-status" role="status" class="footnote">Not connected.</p>
+      <label for="device-goal">Task / updated intent</label><textarea id="device-goal" rows="4" maxlength="3000" placeholder="Describe the complete desired outcome, including changes to any previous task."></textarea>
+      <div class="actions"><button id="device-use" type="button" class="button secondary">Use current Aethi message</button><button id="device-submit" type="button" class="button primary" disabled>Send / revise task</button><button id="device-stop" type="button" class="button secondary" disabled>Stop task</button></div>
+      <p id="device-receipt" role="status" class="footnote">Revisions take effect before the next action; completed side effects cannot be undone automatically.</p>
+      <hr>
+      <p class="eyebrow">OPTIONAL LOCAL DRAFT HANDOFF</p>
       <p class="eyebrow">AETHI / SUPERVISED DESKTOP</p><h2>Connect Aethi Vision Agent</h2>
       <p class="footnote">Open the updated desktop agent on this computer. Generate a pairing code there, then enter it here. The connection is local, free, and expires after one hour. The website can only propose a task draft. Review and start it in the desktop app. No screen frames, clipboard contents or files are returned to the website.</p>
       <label for="vision-code">One-time pairing code</label><input id="vision-code" type="password" autocomplete="off" spellcheck="false" maxlength="128" placeholder="Code from Pair website">
