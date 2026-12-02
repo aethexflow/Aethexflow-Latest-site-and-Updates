@@ -37,7 +37,9 @@ function parseCsv(input) {
   const text = input.replace(/^\uFEFF/, '');
   const finish = () => {
     row.push(field);
-    if (row.length > 1 || field.trim() || closed) rows.push(row);
+    // In a one-column CSV, spaces alone are a field value.
+    const singleColumnValue = rows[0]?.length === 1 && field.length > 0;
+    if (row.length > 1 || field.trim() || closed || singleColumnValue) rows.push(row);
     row = [];
     field = '';
     closed = false;
