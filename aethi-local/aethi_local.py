@@ -1,4 +1,4 @@
-"""Aethi Local drafts short-video launch copy using a local Ollama model."""
+"""Aethi Local: general text assistant and launch drafts using local Ollama."""
 
 import http.client
 import json
@@ -102,6 +102,23 @@ def generate(model, brief, duration, language):
     return clean_draft(json.loads(result["message"]["content"]), duration)
 
 
+def generate_text(model, brief, language):
+    result = request("/api/chat", {
+        "model": model, "stream": False,
+        "options": {"temperature": 0.4, "num_predict": 1200},
+        "messages": [
+            {"role": "system", "content": "You are Aethi, a general multilingual assistant. "
+             "Answer in the requested language. Be accurate and practical. No browsing or external tools are "
+             "available; do not invent sources or claim an action was executed."},
+            {"role": "user", "content": f"Language: {language}\nRequest:\n{brief}"},
+        ],
+    })
+    answer = result["message"]["content"]
+    if not isinstance(answer, str) or not answer.strip():
+        raise ValueError("The local model returned no text.")
+    return answer
+
+
 class Aethi(ttk.Frame):
     def __init__(self, root):
         super().__init__(root, padding=18)
@@ -112,16 +129,21 @@ class Aethi(ttk.Frame):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(5, weight=1)
         self.events = queue.Queue()
+        self.result_kind = None
         self.status = tk.StringVar(value="Checking for local models…")
         ttk.Label(self, text="Aethi Local", font=("TkDefaultFont", 21, "bold")).grid(sticky="w")
-        ttk.Label(self, text="Draft a launch kit from a brief or transcript. Review the result before publishing.").grid(sticky="w", pady=(0, 10))
+        ttk.Label(self, text="Ask a local AI model or draft a launch kit. Review generated results.").grid(sticky="w", pady=(0, 10))
         options = ttk.Frame(self)
         options.grid(sticky="ew", pady=(0, 8))
         self.model = ttk.Combobox(options, state="readonly", width=22)
         self.model.pack(side="left", padx=(0, 5))
         self.refresh = ttk.Button(options, text="Refresh models", command=self.models)
         self.refresh.pack(side="left", padx=(0, 13))
-        ttk.Label(options, text="Seconds").pack(side="left")
+        self.mode = ttk.Combobox(options, state="readonly", width=14,
+                                 values=["AI assistant", "Launch draft"])
+        self.mode.set("AI assistant")
+        self.mode.pack(side="left", padx=(0, 8))
+        ttk.Label(options, text="Clip sec.").pack(side="left")
         self.duration = ttk.Entry(options, width=6)
         self.duration.insert(0, "9")
         self.duration.pack(side="left", padx=(4, 12))
@@ -129,16 +151,16 @@ class Aethi(ttk.Frame):
         self.language = ttk.Entry(options, width=12)
         self.language.insert(0, "English")
         self.language.pack(side="left", padx=4)
-        ttk.Label(self, text="Video brief or transcript").grid(sticky="w")
+        ttk.Label(self, text="Request, brief or transcript").grid(sticky="w")
         self.brief = tk.Text(self, height=5, wrap="word", undo=True, padx=6, pady=5)
         self.brief.grid(sticky="ew", pady=(3, 9))
         self.output = tk.Text(self, wrap="word", undo=True, padx=6, pady=5)
         self.output.grid(sticky="nsew")
         actions = ttk.Frame(self)
         actions.grid(sticky="ew", pady=(9, 5))
-        self.draft = ttk.Button(actions, text="Draft with Aethi", command=self.run_draft)
+        self.draft = ttk.Button(actions, text="Run Aethi", command=self.run_draft)
         self.draft.pack(side="left")
-        self.save = ttk.Button(actions, text="Save Launch Draft", command=self.save_draft)
+        self.save = ttk.Button(actions, text="Save result", command=self.save_draft)
         self.save.pack(side="left", padx=7)
         ttk.Label(self, textvariable=self.status, wraplength=540).grid(sticky="w")
         root.after(90, self.consume)
@@ -162,6 +184,19 @@ class Aethi(ttk.Frame):
         self.background("models", installed_models)
 
     def run_draft(self):
+        brief = self.brief.get("1.0", "end-1c").strip()
+        model = self.model.get()
+        if not brief or not model:
+            messagebox.showwarning("Aethi Local", "Choose a local model and enter a request.")
+            return
+        if len(brief) > 24000:
+            messagebox.showwarning("Aethi Local", "Use at most 24,000 characters.")
+            return
+        language = self.language.get().strip() or "English"
+        if self.mode.get() == "AI assistant":
+            self.status.set("Generating with your local model…")
+            self.background("text", lambda: generate_text(model, brief, language))
+            return
         try:
             duration = float(self.duration.get())
             if not 0.1 <= duration < float("inf"):
@@ -191,7 +226,13 @@ class Aethi(ttk.Frame):
             self.model["values"] = result
             self.model.set(current if current in result else result[0] if result else "")
             self.status.set("Local model ready." if result else "No local model is installed in Ollama.")
+        elif operation == "text":
+            self.result_kind = "text"
+            self.output.delete("1.0", "end")
+            self.output.insert("1.0", result)
+            self.status.set("Local response ready. Review it before use.")
         else:
+            self.result_kind = "draft"
             self.output.delete("1.0", "end")
             self.output.insert("1.0", json.dumps(result, ensure_ascii=False, indent=2))
             self.status.set("Draft ready. Edit the JSON or save it for Clip Launch Kit.")
@@ -201,6 +242,20 @@ class Aethi(ttk.Frame):
         self.after(90, self.consume)
 
     def save_draft(self):
+        if self.result_kind is None:
+            messagebox.showwarning("Aethi Local", "Generate a result first.")
+            return
+        if self.result_kind == "text":
+            try:
+                filename = filedialog.asksaveasfilename(
+                    defaultextension=".txt", initialfile="aethi-response.txt",
+                    filetypes=[("Text file", "*.txt")])
+                if filename:
+                    Path(filename).write_text(self.output.get("1.0", "end-1c") + "\n", encoding="utf-8")
+                    self.status.set("Response saved.")
+            except OSError as error:
+                messagebox.showwarning("Could not save response", str(error))
+            return
         try:
             draft = clean_draft(json.loads(self.output.get("1.0", "end-1c")))
             filename = filedialog.asksaveasfilename(

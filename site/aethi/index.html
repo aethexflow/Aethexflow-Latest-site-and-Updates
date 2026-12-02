@@ -2,11 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="Ask Aethi to clean data or send a specific edit to an AethexFlow tool.">
-  <title>Aethi Commands · AethexFlow</title>
+  <meta name="description" content="Aethi AI assistant, free templates, local task commands and creator tools.">
+  <title>Aethi · AethexFlow AI</title>
   <link rel="stylesheet" href="/launch-kit/launch.css">
   <link rel="stylesheet" href="/aethi/command.css">
   <script type="module" src="/aethi/command.mjs"></script>
+  <link rel="stylesheet" href="/aethi/assistant.css">
+  <script type="module" src="/aethi/assistant.mjs"></script>
 </head>
 <body>
   <header class="topbar">
@@ -16,10 +18,43 @@
   <main>
     <section class="intro">
       <div><p class="kicker">AETHEXFLOW / AETHI</p>
-        <h1>Tell Aethi what to do<span>.</span></h1>
-        <p class="lede">Arrange data, run a repeatable cleanup, or open an editor with the instructions ready to apply.</p>
+        <h1>Aethi AI workspace<span>.</span></h1>
+        <p class="lede">Chat with a configured AI model, use reusable workflows, or run data tasks on your device. All features are free to users; hosted AI has daily fair-use limits.</p>
       </div>
     </section>
+    <nav class="aethi-nav" aria-label="Aethi sections"><a href="#assistant">AI assistant</a><a href="#templates">Templates</a><a href="#commands">Local commands</a><a href="#aethi-tools">Tools</a></nav>
+    <section class="assistant-grid" id="assistant">
+      <section class="panel assistant-panel">
+        <p class="eyebrow">AETHI / AI ASSISTANT</p><h2>Ask Aethi</h2>
+        <p class="footnote">Hosted AI is optional. Your prompt, attached text and recent conversation are sent only to the provider you select. No automatic external actions or browsing.</p>
+        <div id="ai-conversation" class="ai-conversation" role="log" aria-live="polite" aria-label="Conversation"><p class="footnote">Ask a question, draft content, plan work or choose a template.</p></div>
+        <form id="ai-form" class="ai-form">
+          <label for="ai-provider">AI provider</label><select id="ai-provider" disabled><option value="">Checking hosted AI…</option></select>
+          <label for="ai-prompt">Message</label><textarea id="ai-prompt" rows="5" maxlength="12000" placeholder="Ask in English, Urdu or Roman Urdu" required></textarea>
+          <label for="ai-file">Optional text attachment (.txt, .md, .csv, .json, max 24 KB)<input id="ai-file" type="file" accept=".txt,.md,.csv,.json,text/plain,text/markdown,text/csv,application/json"></label>
+          <p class="footnote" id="ai-file-note">No attachment selected.</p>
+          <p id="ai-intent" class="footnote"></p>
+          <div id="ai-handoff" class="actions" hidden></div>
+          <div class="actions"><button id="ai-send" class="button primary" disabled>Send to selected AI</button><button id="ai-stop" type="button" class="button secondary" hidden>Stop waiting</button><button id="ai-clear" type="button" class="button secondary">Clear conversation</button></div>
+        </form>
+        <p id="ai-status" role="status" class="footnote">Checking hosted AI availability. Local commands below work without a provider.</p>
+        <a id="ai-export" class="button secondary" hidden download="aethi-conversation.txt">Export conversation</a>
+      </section>
+      <aside class="panel assistant-panel" id="templates">
+        <p class="eyebrow">WORKFLOW LIBRARY</p><h2>Original Aethi templates</h2><p class="footnote">302 task recipes and 240 playbooks. These are documented instructions, not granted tool permissions or automatic execution.</p>
+        <label for="template-search">Search workflows</label><input id="template-search" type="search" placeholder="e.g. research, audit, script" maxlength="100">
+        <label for="template-category">Category</label><select id="template-category"><option value="">All categories</option></select>
+        <label for="template-select">Template</label><select id="template-select" size="6" aria-label="Matching templates"></select>
+        <p id="template-count" role="status" class="footnote">Loading original catalogs…</p>
+        <div id="template-detail" class="template-detail"></div>
+        <label for="template-brief">Your task details</label><textarea id="template-brief" rows="4" maxlength="3000" placeholder="Topic, source, audience, desired output"></textarea>
+        <div class="actions"><button id="template-use" type="button" class="button primary" disabled>Use in Aethi</button><button id="template-copy" type="button" class="button secondary" disabled>Copy prompt</button></div>
+        <p id="template-status" role="status" class="footnote"></p>
+        <p><a href="/channel-audit/data/SOURCES-AND-LICENSES.md">Source registry and attribution</a></p>
+        <h3>Private local AI</h3><p class="footnote">Use the existing desktop companion with a locally installed Ollama model. No website API key needed; model output depends on the installed model.</p><a class="button secondary" href="/downloads/aethi-local.zip" download>Download Aethi Local</a>
+      </aside>
+    </section>
+    <h2 id="commands" class="aethi-section-title">Run a local command</h2>
     <div class="command-grid">
       <form id="command-form" class="panel edit-panel">
         <h2>Your command</h2>
@@ -49,7 +84,7 @@
         <a id="next" class="button primary" hidden></a>
       </section>
     </div>
-    <section class="panel run-history"><h2>Free creator and business tools</h2><p class="footnote">Prepare creator prompts or process multiple images without uploading them.</p><div class="actions"><a class="button primary" href="/channel-audit/">Free workspace &amp; 542 templates</a><a class="button secondary" href="/image-batch/">Batch image studio</a><a class="button secondary" href="/creator-recipes/">Creator recipes</a></div></section>
+    <section class="panel run-history" id="aethi-tools"><h2>Free creator and business tools</h2><p class="footnote">Prepare creator prompts or process multiple images without uploading them.</p><div class="actions"><a class="button primary" href="/channel-audit/">Free workspace &amp; 542 templates</a><a class="button secondary" href="/image-batch/">Batch image studio</a><a class="button secondary" href="/creator-recipes/">Creator recipes</a></div></section>
     <details class="panel run-history" id="aethi-run-history">
       <summary>Local run history</summary>
       <p class="footnote">Run history stores local task type, status and time in this browser. It is not evidence of cloud execution. Editor handoffs do not count as completed tasks.</p>
