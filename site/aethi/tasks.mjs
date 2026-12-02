@@ -93,8 +93,18 @@ function parseData(input) {
   if (!text) throw new Error('Paste or choose the CSV or JSON this command should use.');
   if (!text.startsWith('[') && !text.startsWith('{')) return { ...parseCsv(input), format: 'csv' };
   let parsed;
-  try { parsed = JSON.parse(text); }
-  catch { throw new Error('The JSON could not be parsed. Check the syntax and try again.'); }
+  try {
+    parsed = JSON.parse(text, (_key, value) => {
+      if (typeof value === 'number' && (!Number.isFinite(value) ||
+          (Number.isInteger(value) && !Number.isSafeInteger(value)))) {
+        throw new RangeError('A JSON number exceeds the safe numeric range. In the original JSON, put that value in double quotes to preserve its digits, then run the task again.');
+      }
+      return value;
+    });
+  } catch (error) {
+    if (error instanceof SyntaxError) throw new Error('The JSON could not be parsed. Check the syntax and try again.');
+    throw error;
+  }
   const records = Array.isArray(parsed) ? parsed : [parsed];
   if (records.some(record => !record || typeof record !== 'object' || Array.isArray(record))) {
     throw new Error('JSON input should contain an object or an array of objects.');
