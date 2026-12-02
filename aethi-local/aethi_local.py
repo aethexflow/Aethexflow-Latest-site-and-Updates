@@ -102,16 +102,28 @@ def generate(model, brief, duration, language):
     return clean_draft(json.loads(result["message"]["content"]), duration)
 
 
-def generate_text(model, brief, language):
+def generate_text(model, history, brief, language):
+    context = []
+    characters = len(brief)
+    for index in range(len(history) - 2, -1, -2):
+        exchange = history[index:index + 2]
+        exchange_size = sum(len(item["content"]) for item in exchange)
+        if characters + exchange_size > 24000:
+            break
+        context[0:0] = exchange
+        characters += exchange_size
     result = request("/api/chat", {
         "model": model, "stream": False,
         "options": {"temperature": 0.4, "num_predict": 1200},
-        "messages": [
-            {"role": "system", "content": "You are Aethi, a general multilingual assistant. "
-             "Answer in the requested language. Be accurate and practical. No browsing or external tools are "
-             "available; do not invent sources or claim an action was executed."},
-            {"role": "user", "content": f"Language: {language}\nRequest:\n{brief}"},
-        ],
+        "messages": [{
+            "role": "system",
+            "content": (
+                "You are Aethi, a general multilingual assistant running on the user's computer. "
+                f"Reply in {language}. Use the conversation history when it is relevant. "
+                "Be accurate and practical. No browsing or external tools are available; "
+                "do not invent sources or claim an action was executed."
+            ),
+        }, *context, {"role": "user", "content": brief}],
     })
     answer = result["message"]["content"]
     if not isinstance(answer, str) or not answer.strip():
@@ -130,9 +142,10 @@ class Aethi(ttk.Frame):
         self.rowconfigure(5, weight=1)
         self.events = queue.Queue()
         self.result_kind = None
+        self.chat = []
         self.status = tk.StringVar(value="Checking for local models…")
         ttk.Label(self, text="Aethi Local", font=("TkDefaultFont", 21, "bold")).grid(sticky="w")
-        ttk.Label(self, text="Ask a local AI model or draft a launch kit. Review generated results.").grid(sticky="w", pady=(0, 10))
+        ttk.Label(self, text="Chat with a local AI model or draft a launch kit. Your chat stays in this app session.").grid(sticky="w", pady=(0, 10))
         options = ttk.Frame(self)
         options.grid(sticky="ew", pady=(0, 8))
         self.model = ttk.Combobox(options, state="readonly", width=22)
@@ -151,15 +164,18 @@ class Aethi(ttk.Frame):
         self.language = ttk.Entry(options, width=12)
         self.language.insert(0, "English")
         self.language.pack(side="left", padx=4)
-        ttk.Label(self, text="Request, brief or transcript").grid(sticky="w")
+        ttk.Label(self, text="Message, brief or transcript").grid(sticky="w")
         self.brief = tk.Text(self, height=5, wrap="word", undo=True, padx=6, pady=5)
         self.brief.grid(sticky="ew", pady=(3, 9))
+        self.brief.bind("<Control-Return>", self.send_shortcut)
         self.output = tk.Text(self, wrap="word", undo=True, padx=6, pady=5)
         self.output.grid(sticky="nsew")
         actions = ttk.Frame(self)
         actions.grid(sticky="ew", pady=(9, 5))
-        self.draft = ttk.Button(actions, text="Run Aethi", command=self.run_draft)
+        self.draft = ttk.Button(actions, text="Send", command=self.run_draft)
         self.draft.pack(side="left")
+        self.clear = ttk.Button(actions, text="Clear chat", command=self.clear_chat)
+        self.clear.pack(side="left", padx=(7, 0))
         self.save = ttk.Button(actions, text="Save result", command=self.save_draft)
         self.save.pack(side="left", padx=7)
         ttk.Label(self, textvariable=self.status, wraplength=540).grid(sticky="w")
@@ -169,6 +185,7 @@ class Aethi(ttk.Frame):
     def background(self, operation, task):
         self.draft.state(["disabled"])
         self.refresh.state(["disabled"])
+        self.clear.state(["disabled"])
         self.save.state(["disabled"])
 
         def run():
@@ -194,8 +211,12 @@ class Aethi(ttk.Frame):
             return
         language = self.language.get().strip() or "English"
         if self.mode.get() == "AI assistant":
-            self.status.set("Generating with your local model…")
-            self.background("text", lambda: generate_text(model, brief, language))
+            self.status.set("Aethi is replying with your local model…")
+            history = list(self.chat)
+            self.background("text", lambda: {
+                "prompt": brief,
+                "answer": generate_text(model, history, brief, language),
+            })
             return
         try:
             duration = float(self.duration.get())
@@ -227,10 +248,20 @@ class Aethi(ttk.Frame):
             self.model.set(current if current in result else result[0] if result else "")
             self.status.set("Local model ready." if result else "No local model is installed in Ollama.")
         elif operation == "text":
+            self.chat.extend([
+                {"role": "user", "content": result["prompt"]},
+                {"role": "assistant", "content": result["answer"]},
+            ])
             self.result_kind = "text"
+            transcript = "\n\n".join(
+                ("You" if item["role"] == "user" else "Aethi") + ":\n" + item["content"]
+                for item in self.chat
+            )
             self.output.delete("1.0", "end")
-            self.output.insert("1.0", result)
-            self.status.set("Local response ready. Review it before use.")
+            self.output.insert("1.0", transcript)
+            self.output.see("end")
+            self.brief.delete("1.0", "end")
+            self.status.set("Local reply ready. Continue the conversation or save the transcript.")
         else:
             self.result_kind = "draft"
             self.output.delete("1.0", "end")
@@ -238,8 +269,21 @@ class Aethi(ttk.Frame):
             self.status.set("Draft ready. Edit the JSON or save it for Clip Launch Kit.")
         self.draft.state(["!disabled"] if self.model.get() else ["disabled"])
         self.refresh.state(["!disabled"])
+        self.clear.state(["!disabled"])
         self.save.state(["!disabled"])
         self.after(90, self.consume)
+
+    def send_shortcut(self, _event):
+        self.run_draft()
+        return "break"
+
+    def clear_chat(self):
+        self.chat.clear()
+        self.result_kind = None
+        self.output.delete("1.0", "end")
+        self.brief.delete("1.0", "end")
+        self.status.set("Chat cleared. Your local model is ready for a new conversation.")
+        self.brief.focus_set()
 
     def save_draft(self):
         if self.result_kind is None:
@@ -248,11 +292,11 @@ class Aethi(ttk.Frame):
         if self.result_kind == "text":
             try:
                 filename = filedialog.asksaveasfilename(
-                    defaultextension=".txt", initialfile="aethi-response.txt",
+                    defaultextension=".txt", initialfile="aethi-chat.txt",
                     filetypes=[("Text file", "*.txt")])
                 if filename:
                     Path(filename).write_text(self.output.get("1.0", "end-1c") + "\n", encoding="utf-8")
-                    self.status.set("Response saved.")
+                    self.status.set("Chat transcript saved.")
             except OSError as error:
                 messagebox.showwarning("Could not save response", str(error))
             return

@@ -1,7 +1,7 @@
 Aethi Local
 ===========
 
-Aethi answers general text requests using an installed local Ollama model, and drafts hooks, timed on-screen copy and posting text in Launch draft mode.
+Aethi provides multi-turn local chat using an installed Ollama model, and drafts hooks, timed on-screen copy and posting text in Launch draft mode.
 
 Requirements
 - Python 3.10 or newer with Tkinter from https://www.python.org/downloads/
@@ -13,8 +13,9 @@ Open
 3. On Windows, open Start-Aethi.cmd. On a system with Tkinter you can also run
    python3 aethi_local.py in this folder.
 4. Select an installed local model and AI assistant or Launch draft mode.
-   Enter a request and language; for Launch draft set the clip duration. Choose Run Aethi.
-5. Review the result. Save result exports plain text for AI assistant or JSON for Launch draft.
+   In AI assistant mode, enter a message and choose Send. Continue with follow-up messages; Aethi keeps the latest conversation turns in context. Use Clear chat to start over.
+   For Launch draft, enter a brief, language and clip duration, then choose Send.
+5. Review the result. Save result exports the full chat transcript as plain text or the Launch draft as JSON.
 6. For Launch draft only, in AethexFlow Clip Launch Kit choose Import Aethi draft to open the JSON.
    Add your footage, check captions against the cut, and export the kit.
 
