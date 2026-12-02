@@ -122,7 +122,9 @@ export function runDataTask(plan, input) {
     const email = plan.cleanContacts ? sourceValue?.trim().toLowerCase() : undefined;
     if (plan.cleanContacts && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email ?? '')) { invalid++; return []; }
     if (!plan.dedupe) return [record];
-    const key = uniqueKey ? sourceValue.trim().toLowerCase() : JSON.stringify(headers.map(header => record[header]));
+    const key = uniqueKey ? sourceValue.trim().toLowerCase() : JSON.stringify(
+      Object.keys(record).sort().map(column => [column, record[column]])
+    );
     if (uniqueKey && !key) return [record];
     if (seen.has(key)) { duplicates++; return []; }
     seen.add(key);
