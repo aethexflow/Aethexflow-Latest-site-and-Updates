@@ -71,3 +71,22 @@ if (root && launchTemplate && downloadTemplate) {
   window.addEventListener('popstate', placeEntries);
   placeEntries();
 }
+
+// Keep the existing compiled workspace and add a discoverable native page.
+if (root) {
+  let entry;
+  const placeFreeWorkspace = () => {
+    const path = location.pathname.replace(/\/$/, '') || '/';
+    const main = ['/', '/tools'].includes(path) && root.querySelector('main');
+    if (!main) { entry?.remove(); return; }
+    if (entry?.parentElement === main) return;
+    entry ??= document.createElement('a');
+    entry.href = '/channel-audit/';
+    entry.className = 'aethi-command__button';
+    entry.textContent = 'Free Creator & Business Workspace';
+    main.prepend(entry);
+  };
+  new MutationObserver(placeFreeWorkspace).observe(root, {childList:true,subtree:true});
+  window.addEventListener('popstate',placeFreeWorkspace);
+  placeFreeWorkspace();
+}
