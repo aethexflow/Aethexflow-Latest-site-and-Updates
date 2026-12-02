@@ -1,0 +1,6 @@
+- name: Cloudflare Pages Await
+  uses: WalshyDev/cf-pages-await@v1.4.0
+- name: Cloudflare KV Action
+  uses: zentered/cloudflare-kv-action@v2.1.0
+  - name: GitHub Action for Cloudflare Pages
+  uses: andykenward/github-actions-cloudflare-pages@v3.6.1
