@@ -32,6 +32,7 @@ copyButton.addEventListener('click', async () => {
   }
 });
 let pendingFile;
+let sourceStem = '';
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 function resultRow(label, status, time) {
@@ -143,7 +144,8 @@ function complete(result) {
   reuseButton.hidden = !resultText;
   copyButton.hidden = !navigator.clipboard?.writeText;
   download = URL.createObjectURL(new Blob([result.output], { type: result.extension === 'json' ? 'application/json' : 'text/csv;charset=utf-8' }));
-  nextStep(`Download ${label}`, download, `aethi-result.${result.extension}`);
+  const filename = `${sourceStem || 'aethi'}-result.${result.extension}`;
+  nextStep(`Download ${label}`, download, filename);
 }
 
 for (const button of document.querySelectorAll('[data-example]')) {
@@ -151,7 +153,10 @@ for (const button of document.querySelectorAll('[data-example]')) {
     const example = examples[button.dataset.example];
     pendingFile = undefined;
     command.value = example.command;
-    if (example.input) input.value = example.input;
+    if (example.input) {
+      sourceStem = '';
+      input.value = example.input;
+    }
     clearResult();
     showPlan();
     status('Example loaded. You can edit the command and run it.');
@@ -159,7 +164,12 @@ for (const button of document.querySelectorAll('[data-example]')) {
   });
 }
 command.addEventListener('input', () => { clearResult(); showPlan(); status('Ready when you are.'); });
-input.addEventListener('input', () => { pendingFile = undefined; clearResult(); status('Input changed. Run the command to see the new result.'); });
+input.addEventListener('input', () => {
+  pendingFile = undefined;
+  sourceStem = '';
+  clearResult();
+  status('Input changed. Run the command to see the new result.');
+});
 byId('file').addEventListener('change', async event => {
   const file = event.target.files?.[0];
   event.target.value = '';
@@ -170,6 +180,7 @@ byId('file').addEventListener('change', async event => {
   try {
     const contents = await file.text();
     if (pendingFile !== file) return;
+    sourceStem = file.name.replace(/\.(csv|json)$/i, '').trim();
     input.value = contents;
     status(`${file.name} attached to this task.`);
   } catch {
