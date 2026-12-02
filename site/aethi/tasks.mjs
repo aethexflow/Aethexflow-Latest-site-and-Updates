@@ -90,6 +90,10 @@ function textValue(value) {
   return value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
 
+function columnValue(record, column) {
+  return Object.hasOwn(record, column) ? record[column] : '';
+}
+
 function csvCell(value) {
   const text = textValue(value);
   const spreadsheetFormula = typeof value === 'string' && /^\s*[=+\-@]/.test(text) && !/^[+-]?\d+(?:\.\d+)?$/.test(text);
@@ -118,7 +122,7 @@ export function runDataTask(plan, input) {
   let duplicates = 0;
   let invalid = 0;
   const outputRecords = records.flatMap(record => {
-    const sourceValue = uniqueKey && textValue(record[uniqueKey]);
+    const sourceValue = uniqueKey && textValue(columnValue(record, uniqueKey));
     const email = plan.cleanContacts ? sourceValue?.trim().toLowerCase() : undefined;
     if (plan.cleanContacts && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email ?? '')) { invalid++; return []; }
     if (!plan.dedupe) return [record];
@@ -133,15 +137,15 @@ export function runDataTask(plan, input) {
   if (sortKey) {
     const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
     outputRecords.sort((first, second) => {
-      const a = textValue(first[sortKey]);
-      const b = textValue(second[sortKey]);
+      const a = textValue(columnValue(first, sortKey));
+      const b = textValue(columnValue(second, sortKey));
       if (!a || !b) return a ? -1 : b ? 1 : 0;
       return collator.compare(a, b) * (plan.descending ? -1 : 1);
     });
   }
   const extension = plan.convert || format;
   const output = extension === 'csv'
-    ? [headers.map(csvCell).join(','), ...outputRecords.map(row => headers.map(header => csvCell(Object.hasOwn(row, header) ? row[header] : '')).join(','))].join('\r\n')
+    ? [headers.map(csvCell).join(','), ...outputRecords.map(row => headers.map(header => csvCell(columnValue(row, header))).join(','))].join('\r\n')
     : JSON.stringify(outputRecords, null, 2);
   return { extension, output, rows: outputRecords.length, duplicates, invalid };
 }
