@@ -9,7 +9,6 @@
   <script type="module" src="/aethi/command.mjs"></script>
   <link rel="stylesheet" href="/aethi/assistant.css">
   <script type="module" src="/aethi/assistant.mjs"></script>
-  <script type="module" src="/aethi/vision-bridge.mjs"></script>
   <script type="module" src="/aethi/device-gateway.mjs"></script>
 </head>
 <body>
@@ -66,15 +65,9 @@
       <div class="actions"><button id="device-use" type="button" class="button secondary">Use current Aethi message</button><button id="device-submit" type="button" class="button primary" disabled>Send / revise task</button><button id="device-stop" type="button" class="button secondary" disabled>Stop task</button></div>
       <p id="device-receipt" role="status" class="footnote">Revisions take effect before the next action; completed side effects cannot be undone automatically.</p>
       <hr>
-      <p class="eyebrow">OPTIONAL LOCAL DRAFT HANDOFF</p>
-      <p class="eyebrow">AETHI / SUPERVISED DESKTOP</p><h2>Connect Aethi Vision Agent</h2>
-      <p class="footnote">Open the updated desktop agent on this computer. Generate a pairing code there, then enter it here. The connection is local, free, and expires after one hour. The website can only propose a task draft. Review and start it in the desktop app. No screen frames, clipboard contents or files are returned to the website.</p>
-      <label for="vision-code">One-time pairing code</label><input id="vision-code" type="password" autocomplete="off" spellcheck="false" maxlength="128" placeholder="Code from Pair website">
-      <div class="actions"><button id="vision-pair" type="button" class="button primary">Pair desktop</button><button id="vision-disconnect" type="button" class="button secondary" disabled>Disconnect</button></div>
-      <p id="vision-status" role="status" aria-live="polite" class="footnote">Not connected. Local commands and hosted AI remain independent.</p>
-      <label for="vision-task">Desktop task draft</label><textarea id="vision-task" rows="4" maxlength="3000" placeholder="Describe the task to review on your own desktop"></textarea>
-      <div class="actions"><button id="vision-use-prompt" type="button" class="button secondary">Use current Aethi message</button><button id="vision-send" type="button" class="button primary" disabled>Send draft for review</button><button id="vision-save" type="button" class="button secondary">Download task draft</button></div>
-      <p id="vision-receipt" role="status" class="footnote">If local-network access is blocked, download a draft and use Import task in the desktop app. Never disable browser security. Use the updated agent, not the original unauthenticated bridge.</p>
+      <p class="eyebrow">OFFLINE DRAFT HANDOFF</p>
+      <p class="footnote">No backend connection? Save a local draft and use Import task in the updated desktop agent. Review it before pressing Run Task. Do not use an older unauthenticated local bridge.</p>
+      <button id="device-export" type="button" class="button secondary">Download task draft</button>
     </section>
     <h2 id="commands" class="aethi-section-title">Run a local command</h2>
     <div class="command-grid">

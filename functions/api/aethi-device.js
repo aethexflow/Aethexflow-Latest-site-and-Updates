@@ -54,7 +54,7 @@ export async function onRequest({request,env}){
   if(p.op==='submit'){
    if(typeof p.goal!=='string'||!p.goal.trim()||p.goal.length>3000||p.goal.includes('\u0000'))throw err('Use 1–3000 characters.');
    goal=p.goal.trim();
-   if(row.heartbeat<now-20000)throw err('Desktop is offline. Reconnect before sending a task.',409);
+   if(row.heartbeat<now-20000&&row.desired!=='run')throw err('Desktop is offline. Reconnect before sending a new task.',409);
   }
   const desired=p.op==='stop'?'stop':'run';
   const updated=await db.prepare("UPDATE aethi_device_sessions SET revision=revision+1,goal=?,desired=?,report=?,updated=? WHERE controller_hash=? AND revision=? AND revoked=0 AND session_expires>? RETURNING revision,desired,report,heartbeat,session_expires").bind(goal,desired,desired==='run'?'queued':'stopping',now,digest,p.revision,now).first();
