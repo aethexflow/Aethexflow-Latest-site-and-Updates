@@ -99,9 +99,14 @@ function csvCell(value) {
 
 function describeColumn(headers, requested) {
   if (!requested) return undefined;
-  const column = headers.find(header => header.trim().toLowerCase() === requested.trim().toLowerCase());
-  if (!column) throw new Error(`Column “${requested}” was not found. Available columns: ${headers.join(', ') || 'none'}.`);
-  return column;
+  if (headers.includes(requested)) return requested;
+  const normalized = requested.trim().toLowerCase();
+  const matches = headers.filter(header => header.trim().toLowerCase() === normalized);
+  if (matches.length > 1) {
+    throw new Error(`Column “${requested}” matches multiple headers: ${matches.map(header => JSON.stringify(header)).join(', ')}. Use the exact header name.`);
+  }
+  if (!matches.length) throw new Error(`Column “${requested}” was not found. Available columns: ${headers.join(', ') || 'none'}.`);
+  return matches[0];
 }
 
 export function runDataTask(plan, input) {
