@@ -9,6 +9,7 @@ const indicators = { plan: byId('plan'), status: byId('task-status'), mode: byId
 let job;
 let worker;
 let download;
+let pendingFile;
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 function resultRow(label, status, time) {
@@ -119,6 +120,7 @@ function complete(result) {
 for (const button of document.querySelectorAll('[data-example]')) {
   button.addEventListener('click', () => {
     const example = examples[button.dataset.example];
+    pendingFile = undefined;
     command.value = example.command;
     if (example.input) input.value = example.input;
     clearResult();
@@ -128,16 +130,24 @@ for (const button of document.querySelectorAll('[data-example]')) {
   });
 }
 command.addEventListener('input', () => { clearResult(); showPlan(); status('Ready when you are.'); });
-input.addEventListener('input', () => { clearResult(); status('Input changed. Run the command to see the new result.'); });
+input.addEventListener('input', () => { pendingFile = undefined; clearResult(); status('Input changed. Run the command to see the new result.'); });
 byId('file').addEventListener('change', async event => {
   const file = event.target.files?.[0];
   event.target.value = '';
   if (!file) return;
+  pendingFile = file;
+  clearResult();
+  status(`Reading ${file.name}…`);
   try {
-    input.value = await file.text();
-    clearResult();
+    const contents = await file.text();
+    if (pendingFile !== file) return;
+    input.value = contents;
     status(`${file.name} attached to this task.`);
-  } catch { status('Could not read that file.', '', 'error'); }
+  } catch {
+    if (pendingFile === file) status('Could not read that file. The previous input is still in the editor.', '', 'error');
+  } finally {
+    if (pendingFile === file) pendingFile = undefined;
+  }
 });
 
 byId('command-form').addEventListener('submit', event => {
@@ -145,6 +155,10 @@ byId('command-form').addEventListener('submit', event => {
   clearResult();
   try {
     const plan = planCommand(command.value);
+    if (pendingFile && plan.kind === 'arrange-data') {
+      status('The selected file is still loading. Run the task once it is attached.');
+      return;
+    }
     if (plan.kind === 'prepare-video') {
       const url = new URL('/launch-kit/', window.location.origin);
       url.searchParams.set('format', plan.format);
@@ -189,6 +203,6 @@ byId('cancel').addEventListener('click', () => {
   recordRun('Arrange data', 'Cancelled');
   status('Task cancelled. Your input is still here.', 'Cancelled in this browser.');
 });
-window.addEventListener('pagehide', () => { running(false); clearResult(); });
+window.addEventListener('pagehide', () => { pendingFile = undefined; running(false); clearResult(); });
 
 showPlan();
