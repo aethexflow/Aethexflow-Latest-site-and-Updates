@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { buildModules } from './build-modules.mjs';
 import { zipSync } from '../site/launch-kit/vendor/fflate.mjs';
 
 const output = resolve('dist');
@@ -38,6 +39,7 @@ const assets = await Promise.all([...runtime, model].map(async asset => {
 
 await rm(output, { recursive: true, force: true });
 await cp('site', output, { recursive: true });
+await buildModules(output);
 await Promise.all(assets.map(async asset => {
   const path = resolve(output, asset.output);
   await mkdir(dirname(path), { recursive: true });
