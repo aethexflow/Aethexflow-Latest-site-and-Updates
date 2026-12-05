@@ -1,5 +1,12 @@
 import {reply,lookup,memberFor} from '../_shared/membership.js';
 const cookie=(value,age)=>'__Host-af_access='+value+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age;
+function legacyOffer(env){
+ const raw=String(env.AF_MONTHLY_PRICE_USD_CENTS||'');
+ if(!/^\d+$/.test(raw)||!Number.isSafeInteger(Number(raw))||Number(raw)<1)return null;
+ const offer={priceUsdCents:Number(raw),period:'month',checkoutUrl:null};
+ try{const u=new URL(env.AF_MONTHLY_CHECKOUT_URL);if(env.AF_MONTHLY_CHECKOUT_ENABLED==='true'&&u.protocol==='https:'&&/^[a-z0-9-]+\.lemonsqueezy\.com$/.test(u.hostname)&&/^\/checkout\/buy\/[a-zA-Z0-9-]+$/.test(u.pathname)&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash)offer.checkoutUrl=u.href;}catch{}
+ return offer;
+}
 const publicMember=m=>m?{tier:m.tier,dailyAiLimit:m.daily_ai_limit,expiresAt:m.expires_at}:{tier:'free'};
 async function payload(request){
  if(request.headers.get('Content-Type')?.split(';')[0]!=='application/json')throw new Error('JSON required.');
@@ -13,7 +20,7 @@ export async function onRequest({request,env}){
    const member=await memberFor(request,env);
    let script=null;
    if(member)script=await env.AUDIT_DB.prepare('SELECT script,updated_at FROM af_member_scripts WHERE member_id=? AND updated_at>?').bind(member.id,Date.now()-86400000).first();
-   return reply({enabled:env.AF_MEMBERSHIP_ENABLED==='true'&&!!env.AUDIT_DB,member:publicMember(member),script:script?.script??null});
+   return reply({enabled:env.AF_MEMBERSHIP_ENABLED==='true'&&!!env.AUDIT_DB,member:publicMember(member),monthlyOffer:legacyOffer(env),script:script?.script??null});
   }
   if(request.method!=='POST')return reply({error:'Method not allowed.'},405);
   if(request.headers.get('Origin')!==new URL(request.url).origin)return reply({error:'Origin rejected.'},403);
