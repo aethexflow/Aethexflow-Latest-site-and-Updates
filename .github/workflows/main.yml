@@ -54,7 +54,7 @@ jobs:
           cat <<EOF > "$OUT_DIR/version.json"
           {
             "app": "aethexflow-site",
-            "version": "4.4.2",
+            "version": "$(node -p "require('./package.json').version")",
             "commit": "${{ github.sha }}",
             "short_sha": "${{ github.sha }}",
             "branch": "${{ github.ref_name }}",
