@@ -1,108 +1,85 @@
-name: Ultra Auto-Build & Live Verification
-
+name: AethexFlow Build & Cloudflare Deploy
 on:
   push:
     branches: [main]
   workflow_dispatch:
-
-# Agar aap back-to-back pushes karein to purana run cancel hokar sirf latest chalega
+permissions:
+  contents: read
 concurrency:
-  group: auto-deploy-${{ github.ref }}
-  cancel-in-progress: true
-
+  group: aethexflow-production
+  cancel-in-progress: false
 jobs:
-  build-and-verify:
-    name: Build, Stamp & Auto-Verify Live Site
+  deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-
+    timeout-minutes: 25
     steps:
-      - name: 1. Checkout Latest Code
-        uses: actions/checkout@v4
-
-      - name: 2. Setup Node.js 22 (Matches package.json engines)
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
-
-      - name: 3. Install Dependencies
-        run: npm ci
-
-      - name: 4. Run Build Script
-        run: npm run build
-
-      - name: 5. Auto-Detect Build Output & Inject Live Version Stamp
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build production assets
         run: |
-          # Smart folder detection (dist, build, site, ya public)
-          OUT_DIR=""
-          for dir in dist build out public site; do
-            if [ -d "$dir" ]; then
-              OUT_DIR="$dir"
-              break
+          npm ci
+          npm run build
+      - name: Configure existing Pages project, migrate D1 and deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+          CF_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+          CF_D1_ID: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
+          CF_D1_NAME: ${{ vars.CLOUDFLARE_D1_DATABASE_NAME }}
+          CF_MODEL: ${{ vars.AETHI_WORKERS_AI_MODEL }}
+          AETHI_OPENROUTER_MODEL: ${{ vars.AETHI_OPENROUTER_MODEL }}
+          AETHI_AI_DAILY_VISITOR_LIMIT: ${{ vars.AETHI_AI_DAILY_VISITOR_LIMIT }}
+          AETHI_AI_DAILY_GLOBAL_LIMIT: ${{ vars.AETHI_AI_DAILY_GLOBAL_LIMIT }}
+          AF_MONTHLY_PRICE_USD_CENTS: ${{ vars.AF_MONTHLY_PRICE_USD_CENTS }}
+          AF_MONTHLY_CHECKOUT_URL: ${{ vars.AF_MONTHLY_CHECKOUT_URL }}
+          AF_MONTHLY_CHECKOUT_ENABLED: ${{ vars.AF_MONTHLY_CHECKOUT_ENABLED }}
+          CI: 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CF_PROJECT; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing deployment configuration: $name"
+              exit 1
             fi
           done
-
-          if [ -z "$OUT_DIR" ]; then
-            echo "❌ ERROR: Koi build output folder nahi mila!"
+          args=(--project "$CF_PROJECT" --deploy --prebuilt)
+          [[ -z "$CF_D1_ID" ]] || args+=(--database-id "$CF_D1_ID")
+          [[ -z "$CF_D1_NAME" ]] || args+=(--database-name "$CF_D1_NAME")
+          [[ -z "$CF_MODEL" ]] || args+=(--model "$CF_MODEL")
+          python scripts/configure-cloudflare.py "${args[@]}"
+      - name: Verify actual production deployment
+        env:
+          BASE_URL: ${{ vars.CLOUDFLARE_PRODUCTION_URL }}
+          CF_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="${BASE_URL:-https://$CF_PROJECT.pages.dev}"
+          if [[ "$base" != https://* ]]; then
+            echo "::error::Production URL must use HTTPS."
             exit 1
           fi
-
-          echo "✅ Build folder detected: $OUT_DIR"
-
-          # Version stamp file generate karna taake live site par exact commit verify ho sake
-          cat <<EOF > "$OUT_DIR/version.json"
-          {
-            "app": "aethexflow-site",
-            "version": "$(node -p "require('./package.json').version")",
-            "commit": "${{ github.sha }}",
-            "short_sha": "${{ github.sha }}",
-            "branch": "${{ github.ref_name }}",
-            "built_at_utc": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          }
-          EOF
-
-          echo "📄 Generated $OUT_DIR/version.json:"
-          cat "$OUT_DIR/version.json"
-
-      - name: 6. Verify Critical Assets Exist
-        run: |
-          if [ ! -f "dist/index.html" ] && [ ! -f "site/index.html" ] && [ ! -f "public/index.html" ]; then
-            echo "⚠️ Warning: index.html standard build paths mein nahi mili, structure check karein."
-          else
-            echo "✅ index.html verified!"
-          fi
-
-      - name: 7. Auto-Verify Live Cloudflare Deployment (Cache-Bypass)
-        run: |
-          EXPECTED_SHA="${{ github.sha }}"
-          BASE_URL="${{ vars.CLOUDFLARE_PRODUCTION_URL || 'https://aethexflow.online' }}"
-          VERSION_URL="$BASE_URL/version.json"
-
-          echo "🚀 Waiting for commit $EXPECTED_SHA to go live on $BASE_URL ..."
-
-          for i in {1..18}; do
-            # Cache-busting query (?t=timestamp) taake Cloudflare purana cache na dikhaye
-            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$BASE_URL/?t=$(date +%s)" || echo "000")
-            VERSION_RESP=$(curl -s "$VERSION_URL?t=$(date +%s)" || true)
-
-            if [ "$HTTP_CODE" = "200" ] && [ "$(printf '%s' "$VERSION_RESP" | jq -r '.commit // empty' 2>/dev/null || true)" = "$EXPECTED_SHA" ]; then
-              echo "🎉 LIVE VERIFIED! Latest commit ($EXPECTED_SHA) is 100% live and serving HTTP 200."
+          for i in {1..12}; do
+            response=$(curl --max-time 15 -fsS "${base%/}/version.json?commit=$GITHUB_SHA&attempt=$i" || true)
+            actual=$(printf '%s' "$response" | jq -r '.commit // empty' 2>/dev/null || true)
+            if [[ "$actual" == "$GITHUB_SHA" ]]; then
+              echo "Production commit confirmed: $actual" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
-
-            echo "⏳ Attempt $i/18 | HTTP: $HTTP_CODE | Waiting for Cloudflare deployment & cache sync (10s)..."
-            sleep 10
+            sleep 5
           done
-
-          echo "::error::Latest production commit not confirmed. Check Cloudflare Git integration and domain routing."
+          echo "::error::Wrangler upload completed but the production URL does not confirm the expected commit."
           exit 1
-
-      - name: 8. Generate GitHub Actions Summary Report
+      - name: Remove generated local configuration
         if: always()
-        run: |
-          echo "### ⚡ AethexFlow Auto-Deploy & Verification Report" >> $GITHUB_STEP_SUMMARY
-          echo "- **Commit:** \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Branch:** \`${{ github.ref_name }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Live Target:** ${{ vars.CLOUDFLARE_PRODUCTION_URL || 'https://aethexflow.online' }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Status:** ${{ job.status }}" >> $GITHUB_STEP_SUMMARY
+        run: rm -f wrangler.json wrangler.jsonc wrangler.toml

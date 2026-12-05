@@ -56,12 +56,17 @@ def configure(cfg, args):
     for key, value in {
         "AF_MEMBERSHIP_ENABLED": "true",
         "AETHI_DEVICE_GATEWAY_ENABLED": "true",
-        "AETHI_AI_DAILY_VISITOR_LIMIT": "5",
-        "AETHI_AI_DAILY_GLOBAL_LIMIT": "100",
     }.items():
         variables.setdefault(key, value)
     variables["AF_MEMBERSHIP_ENABLED"] = "true"
     variables["AETHI_DEVICE_GATEWAY_ENABLED"] = "true"
+    # Explicit CI configuration overrides; unset values preserve Cloudflare settings.
+    for key in ("AETHI_AI_DAILY_VISITOR_LIMIT", "AETHI_AI_DAILY_GLOBAL_LIMIT",
+                "AETHI_OPENROUTER_MODEL", "AF_MONTHLY_PRICE_USD_CENTS",
+                "AF_MONTHLY_CHECKOUT_URL", "AF_MONTHLY_CHECKOUT_ENABLED"):
+        value = os.environ.get(key)
+        if value:
+            variables[key] = value
     # Never silently replace or select a database from a different binding.
     databases = target.setdefault("d1_databases", [])
     current = next((x for x in databases if x.get("binding") == "AUDIT_DB"), None)
@@ -93,6 +98,7 @@ def main():
     ap.add_argument("--database-id", help="Existing AUDIT_DB UUID, only if missing")
     ap.add_argument("--database-name", help="Existing D1 database name")
     ap.add_argument("--model", help="Optional available Workers AI model identifier")
+    ap.add_argument("--prebuilt", action="store_true", help="Deploy an already built and stamped dist directory")
     ap.add_argument("--deploy", action="store_true", help="Apply additive D1 SQL and deploy to main")
     args = ap.parse_args()
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", args.project):
@@ -114,7 +120,13 @@ def main():
     if not args.deploy:
         print("No remote changes applied. Review the local configuration; see WRANGLER-SETUP.md.")
         return
-    if subprocess.check_output(["git", "branch", "--show-current"], cwd=ROOT, text=True).strip() != "main":
+    branch = subprocess.check_output(["git", "branch", "--show-current"], cwd=ROOT, text=True).strip()
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        branch = "main" if os.environ.get("GITHUB_REF") == "refs/heads/main" else ""
+        actual = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        if actual != os.environ.get("GITHUB_SHA"):
+            raise SystemExit("CI checkout does not match the requested commit.")
+    if branch != "main":
         raise SystemExit("Production deployment requires a checkout of main.")
     if subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT, text=True).strip():
         raise SystemExit("Tracked source changes present; commit or restore them before production deployment.")
@@ -122,9 +134,14 @@ def main():
     if not npm:
         raise SystemExit("npm not found.")
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    subprocess.run([npm, "ci"], cwd=ROOT, check=True)
-    subprocess.run([npm, "run", "build"], cwd=ROOT, check=True,
-                   env={**os.environ, "AETHEXFLOW_COMMIT_SHA": sha})
+    if not args.prebuilt:
+        build_env = {k: v for k, v in os.environ.items() if k not in ("CLOUDFLARE_API_TOKEN", "CLOUDFLARE_API_KEY")}
+        subprocess.run([npm, "ci"], cwd=ROOT, check=True, env=build_env)
+        subprocess.run([npm, "run", "build"], cwd=ROOT, check=True,
+                       env={**build_env, "AETHEXFLOW_COMMIT_SHA": sha})
+    stamp = json.loads((ROOT / "dist" / "version.json").read_text(encoding="utf-8"))
+    if stamp.get("commit") != sha:
+        raise SystemExit("Build output does not match the checked-out commit.")
     flags = ["--config", str(config)]
     if production:
         flags.extend(["--env", production])
