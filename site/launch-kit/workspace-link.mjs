@@ -90,3 +90,6 @@ if (root) {
   window.addEventListener('popstate',placeFreeWorkspace);
   placeFreeWorkspace();
 }
+
+// Discover the integrated membership workspace without replacing the compiled shell.
+if(root){let membershipLink;const showMembership=()=>{const path=location.pathname.replace(/\/$/,'')||'/';const main=['/','/pricing','/tools'].includes(path)&&root.querySelector('main');if(!main){membershipLink?.remove();return;}if(membershipLink?.parentElement===main)return;membershipLink??=document.createElement('a');membershipLink.href='/membership/';membershipLink.className='aethi-command__button';membershipLink.textContent='Membership & Creator Workspace';main.prepend(membershipLink);};new MutationObserver(showMembership).observe(root,{childList:true,subtree:true});window.addEventListener('popstate',showMembership);showMembership();}
