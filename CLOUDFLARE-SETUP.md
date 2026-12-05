@@ -16,3 +16,6 @@ Use the existing Pages project serving aethexflow.online, Git production branch 
 Check Pages build logs and deployed commit, /aethi/ page rendering, GET /api/aethi-assistant returning JSON provider list, GET /api/recovery-audit returning JSON capability flags, and POST /api/aethi-device with JSON {"op":"poll"} and no Authorization returning 401 once enabled. A GET on device endpoint returns 405. 503 indicates missing binding/configuration. Do not expose any credentials in logs or screenshots. Then verify desktop pairing, revocation, task revision/stop and a harmless text-file task on a non-admin Windows session with an installed local model.
 
 The .env.example file documents names only; Cloudflare does not import it automatically. No real account-specific IDs or secrets were available. A root Wrangler config with invented IDs could override working dashboard settings, so no such config is introduced. No new billing, dependency version, compiled theme, or existing build changes.
+
+## Wrangler for the existing project
+See [WRANGLER-SETUP.md](WRANGLER-SETUP.md). Import actual account configuration before using Wrangler as the source of truth. No invented project name or database ID is committed.
