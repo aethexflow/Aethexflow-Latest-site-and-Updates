@@ -54,3 +54,7 @@ await writeFile(resolve(downloadDir, 'aethi-local.zip'), archive);
 await writeFile(resolve(downloadDir, 'aethi-local.zip.sha256'),
   createHash('sha256').update(archive).digest('hex') + '  aethi-local.zip\n');
 console.log('Built AethexFlow frontend in dist/ and packaged Aethi Local');
+
+// Stamp Cloudflare's own build, not just the independent CI build.
+const commit = process.env.CF_PAGES_COMMIT_SHA || process.env.GITHUB_SHA || process.env.AETHEXFLOW_COMMIT_SHA || null;
+await writeFile(resolve(output, 'version.json'), JSON.stringify({app:'aethexflow-site',commit,branch:process.env.CF_PAGES_BRANCH || process.env.GITHUB_REF_NAME || null,built_at_utc:new Date().toISOString()},null,2)+'\n');

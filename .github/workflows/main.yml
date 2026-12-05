@@ -76,7 +76,7 @@ jobs:
       - name: 7. Auto-Verify Live Cloudflare Deployment (Cache-Bypass)
         run: |
           EXPECTED_SHA="${{ github.sha }}"
-          BASE_URL="https://aaaa.aethexflow.workers.dev"
+          BASE_URL="${{ vars.CLOUDFLARE_PRODUCTION_URL || 'https://aethexflow.online' }}"
           VERSION_URL="$BASE_URL/version.json"
 
           echo "🚀 Waiting for commit $EXPECTED_SHA to go live on $BASE_URL ..."
@@ -86,7 +86,7 @@ jobs:
             HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$BASE_URL/?t=$(date +%s)" || echo "000")
             VERSION_RESP=$(curl -s "$VERSION_URL?t=$(date +%s)" || true)
 
-            if [ "$HTTP_CODE" = "200" ] && echo "$VERSION_RESP" | grep -q "$EXPECTED_SHA"; then
+            if [ "$HTTP_CODE" = "200" ] && [ "$(printf '%s' "$VERSION_RESP" | jq -r '.commit // empty' 2>/dev/null || true)" = "$EXPECTED_SHA" ]; then
               echo "🎉 LIVE VERIFIED! Latest commit ($EXPECTED_SHA) is 100% live and serving HTTP 200."
               exit 0
             fi
@@ -95,15 +95,8 @@ jobs:
             sleep 10
           done
 
-          echo "⚠️ Live site HTTP 200 check fallback..."
-          FINAL_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$BASE_URL/?t=$(date +%s)" || echo "000")
-          if [ "$FINAL_STATUS" = "200" ]; then
-            echo "✅ Site HTTP 200 OK hai, lekin version.json live path par serve nahi hua (Check karein ke Cloudflare kis folder ko deploy karta hai)."
-            exit 0
-          else
-            echo "❌ DEPLOYMENT FAILED: Live URL returned HTTP $FINAL_STATUS"
-            exit 1
-          fi
+          echo "::error::Latest production commit not confirmed. Check Cloudflare Git integration and domain routing."
+          exit 1
 
       - name: 8. Generate GitHub Actions Summary Report
         if: always()
@@ -111,5 +104,5 @@ jobs:
           echo "### ⚡ AethexFlow Auto-Deploy & Verification Report" >> $GITHUB_STEP_SUMMARY
           echo "- **Commit:** \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
           echo "- **Branch:** \`${{ github.ref_name }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Live Target:** [aaaa.aethexflow.workers.dev](https://aaaa.aethexflow.workers.dev/)" >> $GITHUB_STEP_SUMMARY
+          echo "- **Live Target:** ${{ vars.CLOUDFLARE_PRODUCTION_URL || 'https://aethexflow.online' }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Status:** ${{ job.status }}" >> $GITHUB_STEP_SUMMARY
