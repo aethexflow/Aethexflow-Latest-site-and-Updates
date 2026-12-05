@@ -63,7 +63,8 @@ def configure(cfg, args):
     # Explicit CI configuration overrides; unset values preserve Cloudflare settings.
     for key in ("AETHI_AI_DAILY_VISITOR_LIMIT", "AETHI_AI_DAILY_GLOBAL_LIMIT",
                 "AETHI_OPENROUTER_MODEL", "AF_MONTHLY_PRICE_USD_CENTS",
-                "AF_MONTHLY_CHECKOUT_URL", "AF_MONTHLY_CHECKOUT_ENABLED"):
+                "AF_MONTHLY_CHECKOUT_URL", "AF_MONTHLY_CHECKOUT_ENABLED",
+                "AF_MCP_ENABLED", "AF_TOOLBOX_ENABLED"):
         value = os.environ.get(key)
         if value:
             variables[key] = value

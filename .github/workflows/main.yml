@@ -28,6 +28,17 @@ jobs:
         run: |
           npm ci
           npm run build
+      - name: Preserve complete deployment artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aethexflow-${{ github.sha }}
+          path: |
+            dist/
+            functions/
+            d1/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
       - name: Configure existing Pages project, migrate D1 and deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -41,6 +52,8 @@ jobs:
           AETHI_AI_DAILY_GLOBAL_LIMIT: ${{ vars.AETHI_AI_DAILY_GLOBAL_LIMIT }}
           AF_MONTHLY_PRICE_USD_CENTS: ${{ vars.AF_MONTHLY_PRICE_USD_CENTS }}
           AF_MONTHLY_CHECKOUT_URL: ${{ vars.AF_MONTHLY_CHECKOUT_URL }}
+          AF_MCP_ENABLED: ${{ vars.AF_MCP_ENABLED }}
+          AF_TOOLBOX_ENABLED: ${{ vars.AF_TOOLBOX_ENABLED }}
           AF_MONTHLY_CHECKOUT_ENABLED: ${{ vars.AF_MONTHLY_CHECKOUT_ENABLED }}
           CI: 'true'
         shell: bash
